@@ -46,6 +46,15 @@
         <item name="newtubeColorSurface">@color/mobile_color_surface</item>
         <item name="newtubeColorCard">@color/mobile_color_card</item>
         <item name="newtubeColorCommentParent">@color/mobile_color_comment_parent</item>
+        <item name="newtubeExpressive">false</item>
+        <item name="newtubeColorOnAccent">@color/mobile_color_on_inverse_surface</item>
+        <item name="newtubeColorPrimaryButton">@color/mobile_color_inverse_surface</item>
+        <item name="newtubeColorOnPrimaryButton">@color/mobile_color_on_inverse_surface</item>
+        <item name="newtubeColorSecondaryContainer">@color/mobile_color_subscribed_button</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/mobile_color_on_surface</item>
+        <item name="newtubeColorTonalPill">@color/mobile_color_pill</item>
+        <item name="newtubeColorProgress">@color/mobile_color_progress</item>
+        <item name="newtubeColorOutline">@color/mobile_color_divider</item>
         <item name="android:colorBackground">?attr/newtubeColorBackground</item>
         <item name="colorSurface">?attr/newtubeColorSurface</item>
         <item name="colorOnSurface">@color/mobile_color_on_surface</item>
@@ -112,8 +121,8 @@
       pill is 40dp tall; the 4dp insets keep the touch target at 48dp.
     -->
     <style name="Widget.NewTube.Button.Pill" parent="Widget.MaterialComponents.Button">
-        <item name="android:textColor">@color/mobile_color_on_inverse_surface</item>
-        <item name="backgroundTint">@color/mobile_color_inverse_surface</item>
+        <item name="android:textColor">?attr/newtubeColorOnPrimaryButton</item>
+        <item name="backgroundTint">?attr/newtubeColorPrimaryButton</item>
         <item name="rippleColor">@color/mobile_color_inverse_ripple</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textSize">14sp</item>

@@ -8312,12 +8312,12 @@ public class MobilePlaybackActivity extends MobileActivity
             }
         } else if (buttonId == R.id.action_subscribe && mWatchSubscribe != null) {
             mWatchSubscribe.setText(on ? R.string.mobile_watch_subscribed : R.string.mobile_watch_subscribe);
-            // NEWTUBE(theme): the main-action pill while not subscribed (white on the dark page,
-            // near-black on the light one), the quiet grey once subscribed.
+            // NEWTUBE(theme): main-action pill while not subscribed, tonal container once subscribed.
             mWatchSubscribe.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    getColorInt(on ? R.color.mobile_color_subscribed_button : R.color.mobile_color_inverse_surface)));
-            mWatchSubscribe.setTextColor(getColorInt(on
-                    ? R.color.mobile_color_on_surface : R.color.mobile_color_on_inverse_surface));
+                    com.newtube.mobile.ui.common.ThemeMode.color(this,
+                            on ? R.attr.newtubeColorSecondaryContainer : R.attr.newtubeColorPrimaryButton)));
+            mWatchSubscribe.setTextColor(com.newtube.mobile.ui.common.ThemeMode.color(this,
+                    on ? R.attr.newtubeColorOnSecondaryContainer : R.attr.newtubeColorOnPrimaryButton));
         }
     }
 

@@ -173,6 +173,25 @@ public final class SettingsPages {
         if (palette == ThemeMode.PALETTE_ROSE) {
             return base + " · " + context.getString(R.string.mobile_palette_rose);
         }
+        if (palette == ThemeMode.PALETTE_AMBER) {
+            return base + " · " + context.getString(R.string.mobile_palette_amber);
+        }
+        if (palette == ThemeMode.PALETTE_TEAL) {
+            return base + " · " + context.getString(R.string.mobile_palette_teal);
+        }
+        if (palette == ThemeMode.PALETTE_CRIMSON) {
+            return base + " · " + context.getString(R.string.mobile_palette_crimson);
+        }
+        if (palette == ThemeMode.PALETTE_NORD) {
+            return base + " · " + context.getString(R.string.mobile_palette_nord);
+        }
+        if (palette == ThemeMode.PALETTE_MONOCHROME) {
+            return base + " · " + context.getString(R.string.mobile_palette_monochrome);
+        }
+        if (palette == ThemeMode.PALETTE_CUSTOM) {
+            return base + " · " + context.getString(R.string.mobile_palette_custom_short)
+                    + " " + ThemeMode.formatHexColor(ThemeMode.getCustomAccent());
+        }
         return base;
     }
 

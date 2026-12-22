@@ -1,63 +1,168 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NEWTUBE(material-you): curated Material 3 tonal LIGHT palettes (dark in values-night/).
-         All five work on Android 7.0+ without relying on API 31 wallpaper colors. -->
+    <!-- NEWTUBE(material-you): 10 expressive Material 3 tonal LIGHT palettes (dark in values-night/).
+         Each defines accent, onAccent, secondaryContainer, tonalPill, outline, and surface tokens. -->
 
     <!-- Ocean (Blue) -->
     <color name="my_ocean_accent">#0B57D0</color>
     <color name="my_ocean_accent_dark">#0842A0</color>
-    <color name="my_ocean_secondary">#44628A</color>
-    <color name="my_ocean_background">#F6F9FF</color>
-    <color name="my_ocean_scrim">#66F6F9FF</color>
-    <color name="my_ocean_surface">#ECF2FB</color>
-    <color name="my_ocean_card">#E2EAF7</color>
-    <color name="my_ocean_field">#E2EAF7</color>
-    <color name="my_ocean_nav">#EFF4FC</color>
+    <color name="my_ocean_on_accent">#FFFFFF</color>
+    <color name="my_ocean_secondary">#3E5C89</color>
+    <color name="my_ocean_container">#D3E3FD</color>
+    <color name="my_ocean_on_container">#041E49</color>
+    <color name="my_ocean_pill">#DCE7F9</color>
+    <color name="my_ocean_outline">#290B57D0</color>
+    <color name="my_ocean_background">#F4F8FF</color>
+    <color name="my_ocean_scrim">#66F4F8FF</color>
+    <color name="my_ocean_surface">#E8F0FC</color>
+    <color name="my_ocean_card">#DDE7F8</color>
+    <color name="my_ocean_field">#DCE6F7</color>
+    <color name="my_ocean_nav">#ECF3FD</color>
 
     <!-- Forest (Green) -->
-    <color name="my_forest_accent">#1F6E43</color>
-    <color name="my_forest_accent_dark">#155232</color>
-    <color name="my_forest_secondary">#496654</color>
-    <color name="my_forest_background">#F5FAF6</color>
-    <color name="my_forest_scrim">#66F5FAF6</color>
-    <color name="my_forest_surface">#EBF4ED</color>
-    <color name="my_forest_card">#E0ECE3</color>
-    <color name="my_forest_field">#E0ECE3</color>
-    <color name="my_forest_nav">#EDF5EE</color>
+    <color name="my_forest_accent">#146C3C</color>
+    <color name="my_forest_accent_dark">#0D512C</color>
+    <color name="my_forest_on_accent">#FFFFFF</color>
+    <color name="my_forest_secondary">#41654F</color>
+    <color name="my_forest_container">#C4EED0</color>
+    <color name="my_forest_on_container">#072711</color>
+    <color name="my_forest_pill">#D5EBDC</color>
+    <color name="my_forest_outline">#29146C3C</color>
+    <color name="my_forest_background">#F2FAF4</color>
+    <color name="my_forest_scrim">#66F2FAF4</color>
+    <color name="my_forest_surface">#E5F2E8</color>
+    <color name="my_forest_card">#D9EADE</color>
+    <color name="my_forest_field">#D9EADE</color>
+    <color name="my_forest_nav">#E9F4EC</color>
 
     <!-- Sunset (Warm Coral / Terracotta) -->
-    <color name="my_sunset_accent">#B24022</color>
-    <color name="my_sunset_accent_dark">#8C3018</color>
-    <color name="my_sunset_secondary">#77574B</color>
-    <color name="my_sunset_background">#FFF8F5</color>
-    <color name="my_sunset_scrim">#66FFF8F5</color>
-    <color name="my_sunset_surface">#FAEEE9</color>
-    <color name="my_sunset_card">#F2E2DB</color>
-    <color name="my_sunset_field">#F2E2DB</color>
-    <color name="my_sunset_nav">#FBF0EB</color>
+    <color name="my_sunset_accent">#B23C1E</color>
+    <color name="my_sunset_accent_dark">#8B2C14</color>
+    <color name="my_sunset_on_accent">#FFFFFF</color>
+    <color name="my_sunset_secondary">#7A5548</color>
+    <color name="my_sunset_container">#FFDAD0</color>
+    <color name="my_sunset_on_container">#3B0900</color>
+    <color name="my_sunset_pill">#F6E0D8</color>
+    <color name="my_sunset_outline">#29B23C1E</color>
+    <color name="my_sunset_background">#FFF6F3</color>
+    <color name="my_sunset_scrim">#66FFF6F3</color>
+    <color name="my_sunset_surface">#FBEAE4</color>
+    <color name="my_sunset_card">#F4DCD3</color>
+    <color name="my_sunset_field">#F3DBD2</color>
+    <color name="my_sunset_nav">#FCEEE9</color>
 
     <!-- Lavender (Violet) -->
-    <color name="my_lavender_accent">#674FA3</color>
-    <color name="my_lavender_accent_dark">#4F3B82</color>
-    <color name="my_lavender_secondary">#625B71</color>
-    <color name="my_lavender_background">#FAF7FF</color>
-    <color name="my_lavender_scrim">#66FAF7FF</color>
-    <color name="my_lavender_surface">#F1ECFA</color>
-    <color name="my_lavender_card">#E7E0F4</color>
-    <color name="my_lavender_field">#E7E0F4</color>
-    <color name="my_lavender_nav">#F3EEFB</color>
+    <color name="my_lavender_accent">#654BA8</color>
+    <color name="my_lavender_accent_dark">#4C3586</color>
+    <color name="my_lavender_on_accent">#FFFFFF</color>
+    <color name="my_lavender_secondary">#625874</color>
+    <color name="my_lavender_container">#E8DDFF</color>
+    <color name="my_lavender_on_container">#21005D</color>
+    <color name="my_lavender_pill">#EAE2F8</color>
+    <color name="my_lavender_outline">#29654BA8</color>
+    <color name="my_lavender_background">#F9F5FF</color>
+    <color name="my_lavender_scrim">#66F9F5FF</color>
+    <color name="my_lavender_surface">#EFE8FA</color>
+    <color name="my_lavender_card">#E4DBF4</color>
+    <color name="my_lavender_field">#E4DBF4</color>
+    <color name="my_lavender_nav">#F2ECFB</color>
 
     <!-- Rose (Berry / Sakura) -->
-    <color name="my_rose_accent">#A6355F</color>
-    <color name="my_rose_accent_dark">#812548</color>
-    <color name="my_rose_secondary">#745660</color>
-    <color name="my_rose_background">#FFF7F9</color>
-    <color name="my_rose_scrim">#66FFF7F9</color>
-    <color name="my_rose_surface">#F9ECF0</color>
-    <color name="my_rose_card">#F1DFE5</color>
-    <color name="my_rose_field">#F1DFE5</color>
-    <color name="my_rose_nav">#FAEEF2</color>
+    <color name="my_rose_accent">#AB2F5C</color>
+    <color name="my_rose_accent_dark">#862046</color>
+    <color name="my_rose_on_accent">#FFFFFF</color>
+    <color name="my_rose_secondary">#77535E</color>
+    <color name="my_rose_container">#FFD9E2</color>
+    <color name="my_rose_on_container">#3E001D</color>
+    <color name="my_rose_pill">#F6DEE6</color>
+    <color name="my_rose_outline">#29AB2F5C</color>
+    <color name="my_rose_background">#FFF5F8</color>
+    <color name="my_rose_scrim">#66FFF5F8</color>
+    <color name="my_rose_surface">#FBE8EE</color>
+    <color name="my_rose_card">#F4D9E2</color>
+    <color name="my_rose_field">#F3D8E1</color>
+    <color name="my_rose_nav">#FCEBF0</color>
 
-    <!-- Shared semi-transparent scrims for API 31 Dynamic (fallback if alpha isn't separate). -->
+    <!-- Amber (Golden Honey) -->
+    <color name="my_amber_accent">#8F5400</color>
+    <color name="my_amber_accent_dark">#6E3F00</color>
+    <color name="my_amber_on_accent">#FFFFFF</color>
+    <color name="my_amber_secondary">#725B3F</color>
+    <color name="my_amber_container">#FFE0B2</color>
+    <color name="my_amber_on_container">#2E1700</color>
+    <color name="my_amber_pill">#F4E4CC</color>
+    <color name="my_amber_outline">#298F5400</color>
+    <color name="my_amber_background">#FFF9F0</color>
+    <color name="my_amber_scrim">#66FFF9F0</color>
+    <color name="my_amber_surface">#FAF0E0</color>
+    <color name="my_amber_card">#F3E5CE</color>
+    <color name="my_amber_field">#F2E4CC</color>
+    <color name="my_amber_nav">#FBF2E4</color>
+
+    <!-- Teal (Aqua / Lagoon) -->
+    <color name="my_teal_accent">#006A6A</color>
+    <color name="my_teal_accent_dark">#004F4F</color>
+    <color name="my_teal_on_accent">#FFFFFF</color>
+    <color name="my_teal_secondary">#3E6363</color>
+    <color name="my_teal_container">#B4EFEF</color>
+    <color name="my_teal_on_container">#002020</color>
+    <color name="my_teal_pill">#D1ECEC</color>
+    <color name="my_teal_outline">#29006A6A</color>
+    <color name="my_teal_background">#F2FAFA</color>
+    <color name="my_teal_scrim">#66F2FAFA</color>
+    <color name="my_teal_surface">#E4F3F3</color>
+    <color name="my_teal_card">#D6ECEC</color>
+    <color name="my_teal_field">#D5EBEB</color>
+    <color name="my_teal_nav">#E8F5F5</color>
+
+    <!-- Crimson (Expressive Ruby Red) -->
+    <color name="my_crimson_accent">#B81D34</color>
+    <color name="my_crimson_accent_dark">#8E1225</color>
+    <color name="my_crimson_on_accent">#FFFFFF</color>
+    <color name="my_crimson_secondary">#7B5356</color>
+    <color name="my_crimson_container">#FFDAD9</color>
+    <color name="my_crimson_on_container">#410008</color>
+    <color name="my_crimson_pill">#F6DDDD</color>
+    <color name="my_crimson_outline">#29B81D34</color>
+    <color name="my_crimson_background">#FFF6F6</color>
+    <color name="my_crimson_scrim">#66FFF6F6</color>
+    <color name="my_crimson_surface">#FCEAEA</color>
+    <color name="my_crimson_card">#F5DBDB</color>
+    <color name="my_crimson_field">#F4DADA</color>
+    <color name="my_crimson_nav">#FCEEEE</color>
+
+    <!-- Nord (Arctic Slate / Frost) -->
+    <color name="my_nord_accent">#3D6A88</color>
+    <color name="my_nord_accent_dark">#2B516A</color>
+    <color name="my_nord_on_accent">#FFFFFF</color>
+    <color name="my_nord_secondary">#4D6170</color>
+    <color name="my_nord_container">#CFE5F4</color>
+    <color name="my_nord_on_container">#082436</color>
+    <color name="my_nord_pill">#DAE6EF</color>
+    <color name="my_nord_outline">#293D6A88</color>
+    <color name="my_nord_background">#F4F7FA</color>
+    <color name="my_nord_scrim">#66F4F7FA</color>
+    <color name="my_nord_surface">#E8EFF4</color>
+    <color name="my_nord_card">#DCE6EE</color>
+    <color name="my_nord_field">#DBE5ED</color>
+    <color name="my_nord_nav">#ECF1F5</color>
+
+    <!-- Monochrome (M3 Expressive Graphite) -->
+    <color name="my_mono_accent">#262626</color>
+    <color name="my_mono_accent_dark">#0F0F0F</color>
+    <color name="my_mono_on_accent">#FFFFFF</color>
+    <color name="my_mono_secondary">#595959</color>
+    <color name="my_mono_container">#DFDFDF</color>
+    <color name="my_mono_on_container">#171717</color>
+    <color name="my_mono_pill">#E6E6E6</color>
+    <color name="my_mono_outline">#29262626</color>
+    <color name="my_mono_background">#F7F7F7</color>
+    <color name="my_mono_scrim">#66F7F7F7</color>
+    <color name="my_mono_surface">#EFEFEF</color>
+    <color name="my_mono_card">#E5E5E5</color>
+    <color name="my_mono_field">#E5E5E5</color>
+    <color name="my_mono_nav">#F2F2F2</color>
+
+    <!-- Shared semi-transparent scrims for API 31 Dynamic. -->
     <color name="my_dynamic_scrim">#66FFFFFF</color>
 </resources>

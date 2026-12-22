@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NEWTUBE(material-you): theme overlays applied by ThemeMode BEFORE PureBlack so PureBlack
-         can still turn Dark backgrounds #000000 while keeping the palette's accent colors. -->
+    <!-- NEWTUBE(material-you): theme overlays applied by ThemeMode in order:
+         1. Palette (sets accent, onAccent, containers, tonal surfaces, outline)
+         2. Expressive (optional: promotes accent/onAccent to primary pill buttons and progress bars)
+         3. PureBlack (optional dark-side: forces backgrounds #000000, raised surfaces #121212) -->
+
+    <style name="ThemeOverlay.NewTube.Expressive" parent="">
+        <item name="newtubeExpressive">true</item>
+        <item name="newtubeColorPrimaryButton">?attr/colorAccent</item>
+        <item name="newtubeColorOnPrimaryButton">?attr/newtubeColorOnAccent</item>
+        <item name="newtubeColorProgress">?attr/colorAccent</item>
+    </style>
 
     <!-- API < 31 fallback: overridden in values-v31/ and values-night-v31/. -->
     <style name="ThemeOverlay.NewTube.Palette.Dynamic" parent="">
         <item name="newtubePalette">0</item>
+    </style>
+
+    <!-- Marker overlay for user-defined custom hex colors (runtime tinting in ThemeMode). -->
+    <style name="ThemeOverlay.NewTube.Palette.Custom" parent="">
+        <item name="newtubePalette">12</item>
     </style>
 
     <style name="ThemeOverlay.NewTube.Palette.Ocean" parent="">
@@ -13,8 +27,13 @@
         <item name="colorPrimary">@color/my_ocean_accent</item>
         <item name="colorPrimaryDark">@color/my_ocean_accent_dark</item>
         <item name="colorAccent">@color/my_ocean_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_ocean_on_accent</item>
         <item name="colorSecondary">@color/my_ocean_secondary</item>
         <item name="colorControlActivated">@color/my_ocean_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_ocean_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_ocean_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_ocean_pill</item>
+        <item name="newtubeColorOutline">@color/my_ocean_outline</item>
         <item name="newtubeColorBackground">@color/my_ocean_background</item>
         <item name="newtubeColorNavigationBar">@color/my_ocean_nav</item>
         <item name="newtubeColorBackgroundScrim">@color/my_ocean_scrim</item>
@@ -29,8 +48,13 @@
         <item name="colorPrimary">@color/my_forest_accent</item>
         <item name="colorPrimaryDark">@color/my_forest_accent_dark</item>
         <item name="colorAccent">@color/my_forest_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_forest_on_accent</item>
         <item name="colorSecondary">@color/my_forest_secondary</item>
         <item name="colorControlActivated">@color/my_forest_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_forest_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_forest_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_forest_pill</item>
+        <item name="newtubeColorOutline">@color/my_forest_outline</item>
         <item name="newtubeColorBackground">@color/my_forest_background</item>
         <item name="newtubeColorNavigationBar">@color/my_forest_nav</item>
         <item name="newtubeColorBackgroundScrim">@color/my_forest_scrim</item>
@@ -45,8 +69,13 @@
         <item name="colorPrimary">@color/my_sunset_accent</item>
         <item name="colorPrimaryDark">@color/my_sunset_accent_dark</item>
         <item name="colorAccent">@color/my_sunset_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_sunset_on_accent</item>
         <item name="colorSecondary">@color/my_sunset_secondary</item>
         <item name="colorControlActivated">@color/my_sunset_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_sunset_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_sunset_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_sunset_pill</item>
+        <item name="newtubeColorOutline">@color/my_sunset_outline</item>
         <item name="newtubeColorBackground">@color/my_sunset_background</item>
         <item name="newtubeColorNavigationBar">@color/my_sunset_nav</item>
         <item name="newtubeColorBackgroundScrim">@color/my_sunset_scrim</item>
@@ -61,8 +90,13 @@
         <item name="colorPrimary">@color/my_lavender_accent</item>
         <item name="colorPrimaryDark">@color/my_lavender_accent_dark</item>
         <item name="colorAccent">@color/my_lavender_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_lavender_on_accent</item>
         <item name="colorSecondary">@color/my_lavender_secondary</item>
         <item name="colorControlActivated">@color/my_lavender_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_lavender_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_lavender_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_lavender_pill</item>
+        <item name="newtubeColorOutline">@color/my_lavender_outline</item>
         <item name="newtubeColorBackground">@color/my_lavender_background</item>
         <item name="newtubeColorNavigationBar">@color/my_lavender_nav</item>
         <item name="newtubeColorBackgroundScrim">@color/my_lavender_scrim</item>
@@ -77,8 +111,13 @@
         <item name="colorPrimary">@color/my_rose_accent</item>
         <item name="colorPrimaryDark">@color/my_rose_accent_dark</item>
         <item name="colorAccent">@color/my_rose_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_rose_on_accent</item>
         <item name="colorSecondary">@color/my_rose_secondary</item>
         <item name="colorControlActivated">@color/my_rose_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_rose_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_rose_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_rose_pill</item>
+        <item name="newtubeColorOutline">@color/my_rose_outline</item>
         <item name="newtubeColorBackground">@color/my_rose_background</item>
         <item name="newtubeColorNavigationBar">@color/my_rose_nav</item>
         <item name="newtubeColorBackgroundScrim">@color/my_rose_scrim</item>
@@ -86,5 +125,110 @@
         <item name="newtubeColorSurface">@color/my_rose_surface</item>
         <item name="newtubeColorCard">@color/my_rose_card</item>
         <item name="newtubeColorCommentParent">@color/my_rose_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Amber" parent="">
+        <item name="newtubePalette">7</item>
+        <item name="colorPrimary">@color/my_amber_accent</item>
+        <item name="colorPrimaryDark">@color/my_amber_accent_dark</item>
+        <item name="colorAccent">@color/my_amber_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_amber_on_accent</item>
+        <item name="colorSecondary">@color/my_amber_secondary</item>
+        <item name="colorControlActivated">@color/my_amber_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_amber_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_amber_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_amber_pill</item>
+        <item name="newtubeColorOutline">@color/my_amber_outline</item>
+        <item name="newtubeColorBackground">@color/my_amber_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_amber_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_amber_scrim</item>
+        <item name="newtubeColorField">@color/my_amber_field</item>
+        <item name="newtubeColorSurface">@color/my_amber_surface</item>
+        <item name="newtubeColorCard">@color/my_amber_card</item>
+        <item name="newtubeColorCommentParent">@color/my_amber_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Teal" parent="">
+        <item name="newtubePalette">8</item>
+        <item name="colorPrimary">@color/my_teal_accent</item>
+        <item name="colorPrimaryDark">@color/my_teal_accent_dark</item>
+        <item name="colorAccent">@color/my_teal_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_teal_on_accent</item>
+        <item name="colorSecondary">@color/my_teal_secondary</item>
+        <item name="colorControlActivated">@color/my_teal_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_teal_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_teal_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_teal_pill</item>
+        <item name="newtubeColorOutline">@color/my_teal_outline</item>
+        <item name="newtubeColorBackground">@color/my_teal_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_teal_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_teal_scrim</item>
+        <item name="newtubeColorField">@color/my_teal_field</item>
+        <item name="newtubeColorSurface">@color/my_teal_surface</item>
+        <item name="newtubeColorCard">@color/my_teal_card</item>
+        <item name="newtubeColorCommentParent">@color/my_teal_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Crimson" parent="">
+        <item name="newtubePalette">9</item>
+        <item name="colorPrimary">@color/my_crimson_accent</item>
+        <item name="colorPrimaryDark">@color/my_crimson_accent_dark</item>
+        <item name="colorAccent">@color/my_crimson_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_crimson_on_accent</item>
+        <item name="colorSecondary">@color/my_crimson_secondary</item>
+        <item name="colorControlActivated">@color/my_crimson_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_crimson_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_crimson_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_crimson_pill</item>
+        <item name="newtubeColorOutline">@color/my_crimson_outline</item>
+        <item name="newtubeColorBackground">@color/my_crimson_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_crimson_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_crimson_scrim</item>
+        <item name="newtubeColorField">@color/my_crimson_field</item>
+        <item name="newtubeColorSurface">@color/my_crimson_surface</item>
+        <item name="newtubeColorCard">@color/my_crimson_card</item>
+        <item name="newtubeColorCommentParent">@color/my_crimson_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Nord" parent="">
+        <item name="newtubePalette">10</item>
+        <item name="colorPrimary">@color/my_nord_accent</item>
+        <item name="colorPrimaryDark">@color/my_nord_accent_dark</item>
+        <item name="colorAccent">@color/my_nord_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_nord_on_accent</item>
+        <item name="colorSecondary">@color/my_nord_secondary</item>
+        <item name="colorControlActivated">@color/my_nord_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_nord_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_nord_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_nord_pill</item>
+        <item name="newtubeColorOutline">@color/my_nord_outline</item>
+        <item name="newtubeColorBackground">@color/my_nord_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_nord_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_nord_scrim</item>
+        <item name="newtubeColorField">@color/my_nord_field</item>
+        <item name="newtubeColorSurface">@color/my_nord_surface</item>
+        <item name="newtubeColorCard">@color/my_nord_card</item>
+        <item name="newtubeColorCommentParent">@color/my_nord_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Monochrome" parent="">
+        <item name="newtubePalette">11</item>
+        <item name="colorPrimary">@color/my_mono_accent</item>
+        <item name="colorPrimaryDark">@color/my_mono_accent_dark</item>
+        <item name="colorAccent">@color/my_mono_accent</item>
+        <item name="newtubeColorOnAccent">@color/my_mono_on_accent</item>
+        <item name="colorSecondary">@color/my_mono_secondary</item>
+        <item name="colorControlActivated">@color/my_mono_accent</item>
+        <item name="newtubeColorSecondaryContainer">@color/my_mono_container</item>
+        <item name="newtubeColorOnSecondaryContainer">@color/my_mono_on_container</item>
+        <item name="newtubeColorTonalPill">@color/my_mono_pill</item>
+        <item name="newtubeColorOutline">@color/my_mono_outline</item>
+        <item name="newtubeColorBackground">@color/my_mono_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_mono_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_mono_scrim</item>
+        <item name="newtubeColorField">@color/my_mono_field</item>
+        <item name="newtubeColorSurface">@color/my_mono_surface</item>
+        <item name="newtubeColorCard">@color/my_mono_card</item>
+        <item name="newtubeColorCommentParent">@color/my_mono_card</item>
     </style>
 </resources>

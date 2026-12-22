@@ -116,20 +116,20 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:backgroundTint="@color/mobile_color_inverse_surface"
+                android:backgroundTint="?attr/newtubeColorPrimaryButton"
                 android:fontFamily="sans-serif-medium"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minHeight="48dp"
                 android:text="@string/mobile_playlist_play_all"
                 android:textAllCaps="false"
-                android:textColor="@color/mobile_color_on_inverse_surface"
+                android:textColor="?attr/newtubeColorOnPrimaryButton"
                 android:textSize="15sp"
                 app:cornerRadius="24dp"
                 app:icon="@drawable/ic_player_play"
                 app:iconGravity="textStart"
                 app:iconSize="20dp"
-                app:iconTint="@color/mobile_color_on_inverse_surface" />
+                app:iconTint="?attr/newtubeColorOnPrimaryButton" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/mobile_channel_uploads_shuffle"
@@ -137,7 +137,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:layout_marginStart="10dp"
-                android:backgroundTint="@color/mobile_color_subscribed_button"
+                android:backgroundTint="?attr/newtubeColorSecondaryContainer"
                 android:contentDescription="@string/mobile_playlist_shuffle"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
@@ -148,7 +148,7 @@
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
                 app:iconSize="22dp"
-                app:iconTint="@color/mobile_color_on_surface" />
+                app:iconTint="?attr/newtubeColorOnSecondaryContainer" />
 
         </LinearLayout>
 

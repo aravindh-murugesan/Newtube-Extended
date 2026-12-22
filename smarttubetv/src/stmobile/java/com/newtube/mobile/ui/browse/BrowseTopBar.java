@@ -42,5 +42,11 @@ final class BrowseTopBar {
         mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, subScreen ? SUBSCREEN_TITLE_SP : WORDMARK_SP);
         mTitle.setPaddingRelative(subScreen ? mBesideBackInset : mWordmarkInset,
                 mTitle.getPaddingTop(), mTitle.getPaddingEnd(), mTitle.getPaddingBottom());
+        if (!subScreen && com.newtube.mobile.ui.common.ThemeMode.usesExpressiveWordmarkTint(mTitle.getContext())) {
+            mTitle.setTextColor(com.newtube.mobile.ui.common.ThemeMode.color(mTitle.getContext(), R.attr.colorAccent));
+        } else {
+            mTitle.setTextColor(androidx.core.content.ContextCompat.getColor(
+                    mTitle.getContext(), R.color.mobile_color_on_surface));
+        }
     }
 }

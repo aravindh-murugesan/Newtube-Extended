@@ -966,7 +966,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:backgroundTint="@color/mobile_color_inverse_surface"
+                        android:backgroundTint="?attr/newtubeColorPrimaryButton"
                         android:fontFamily="sans-serif-medium"
                         android:insetTop="4dp"
                         android:insetBottom="4dp"
@@ -976,7 +976,7 @@
                         android:paddingVertical="0dp"
                         android:text="@string/mobile_watch_subscribe"
                         android:textAllCaps="false"
-                        android:textColor="@color/mobile_color_on_inverse_surface"
+                        android:textColor="?attr/newtubeColorOnPrimaryButton"
                         android:textSize="14sp"
                         app:cornerRadius="20dp" />
 

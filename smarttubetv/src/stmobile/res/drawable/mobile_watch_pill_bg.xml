@@ -2,6 +2,6 @@
 <!-- Rounded pill background for the Like / Dislike / Share action buttons. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/mobile_color_pill" />
+    <solid android:color="?attr/newtubeColorTonalPill" />
     <corners android:radius="20dp" />
 </shape>

@@ -69,24 +69,52 @@ public final class ThemeMode {
     public static final int PALETTE_SUNSET = 4;
     public static final int PALETTE_LAVENDER = 5;
     public static final int PALETTE_ROSE = 6;
+    public static final int PALETTE_AMBER = 7;
+    public static final int PALETTE_TEAL = 8;
+    public static final int PALETTE_CRIMSON = 9;
+    public static final int PALETTE_NORD = 10;
+    public static final int PALETTE_MONOCHROME = 11;
+    public static final int PALETTE_CUSTOM = 12;
+
+    public static final int DEFAULT_CUSTOM_ACCENT = 0xFF7C4DFF;
+    public static final int[] CUSTOM_ACCENT_SWATCHES = {
+            0xFF2979FF, // Electric Blue
+            0xFF00BFA5, // Vibrant Teal
+            0xFF00C853, // Emerald
+            0xFFAEEA00, // Lime
+            0xFFFFAB00, // Amber
+            0xFFFF6D00, // Tangerine
+            0xFFFF3D00, // Coral Red
+            0xFFE91E63, // Hot Pink
+            0xFFAA00FF, // Orchid
+            0xFF7C4DFF, // Deep Violet
+            0xFF546E7A, // Blue Slate
+            0xFF8D6E63, // Espresso
+    };
 
     private static final String PREFS = "newtube_theme";
     private static final String KEY_MODE = "mode";
     private static final String KEY_PURE_BLACK = "pure_black";
     private static final String KEY_PALETTE = "palette";
+    private static final String KEY_EXPRESSIVE = "expressive";
+    private static final String KEY_CUSTOM_ACCENT = "custom_accent";
 
     /**
      * Set in a look ({@link #desiredLook}) on top of the night bits when the screen is pure black.
      * Outside {@link Configuration#UI_MODE_NIGHT_MASK}, so {@link #night} recovers the night bits.
      */
     static final int LOOK_PURE_BLACK = 0x100;
-    /** Palette id packed outside both night bits and {@link #LOOK_PURE_BLACK}. */
+    /** Set in a look when M3 Expressive accents are active on a non-Classic palette. */
+    static final int LOOK_EXPRESSIVE = 0x200;
+    /** Palette id packed outside night bits, {@link #LOOK_PURE_BLACK}, and {@link #LOOK_EXPRESSIVE}. */
     static final int LOOK_PALETTE_SHIFT = 12;
     static final int LOOK_PALETTE_MASK = 0xF << LOOK_PALETTE_SHIFT;
 
     private static volatile int sMode = SYSTEM;
     private static volatile boolean sPureBlack;
     private static volatile int sPalette = PALETTE_DEFAULT;
+    private static volatile boolean sExpressive = true;
+    private static volatile int sCustomAccent = DEFAULT_CUSTOM_ACCENT;
     private static final List<WeakReference<MobileActivity>> sScreens = new ArrayList<>();
 
     private ThemeMode() {
@@ -109,6 +137,8 @@ public final class ThemeMode {
         sMode = sanitize(prefs.getInt(KEY_MODE, SYSTEM));
         sPureBlack = prefs.getBoolean(KEY_PURE_BLACK, false);
         sPalette = sanitizePalette(prefs.getInt(KEY_PALETTE, PALETTE_DEFAULT));
+        sExpressive = prefs.getBoolean(KEY_EXPRESSIVE, true);
+        sCustomAccent = 0xFF000000 | prefs.getInt(KEY_CUSTOM_ACCENT, DEFAULT_CUSTOM_ACCENT);
         MotherActivity.setNightModeSource(context -> forcedNight(sMode));
         applyProcessWide(app, sMode);
     }
@@ -192,6 +222,51 @@ public final class ThemeMode {
         }
     }
 
+    public static boolean isExpressive() {
+        return sExpressive;
+    }
+
+    /** Toggle M3 Expressive accent promotion (primary buttons, progress bars, island pill, wordmark). */
+    public static void setExpressive(@NonNull Context context, boolean expressive) {
+        if (expressive == sExpressive) {
+            return;
+        }
+        sExpressive = expressive;
+        prefs(context.getApplicationContext()).edit().putBoolean(KEY_EXPRESSIVE, expressive).apply();
+        NetPath.log("theme set expressive=" + (expressive ? "y" : "n"));
+        for (MobileActivity screen : liveScreens()) {
+            screen.checkTheme();
+        }
+    }
+
+    public static int getCustomAccent() {
+        return sCustomAccent;
+    }
+
+    /** Save a custom seed hex color, activate the Custom palette, and refresh open screens. */
+    public static void setCustomAccent(@NonNull Context context, int color) {
+        int opaque = 0xFF000000 | color;
+        boolean colorChanged = opaque != sCustomAccent;
+        boolean paletteChanged = sPalette != PALETTE_CUSTOM;
+        if (!colorChanged && !paletteChanged) {
+            return;
+        }
+        sCustomAccent = opaque;
+        sPalette = PALETTE_CUSTOM;
+        prefs(context.getApplicationContext()).edit()
+                .putInt(KEY_CUSTOM_ACCENT, opaque)
+                .putInt(KEY_PALETTE, PALETTE_CUSTOM)
+                .apply();
+        NetPath.log("theme set custom-accent=" + formatHexColor(opaque));
+        for (MobileActivity screen : liveScreens()) {
+            if (!paletteChanged) {
+                screen.onThemeChanged(desiredNight(screen));
+            } else {
+                screen.checkTheme();
+            }
+        }
+    }
+
     static int effectivePalette(int palette) {
         int sanitized = sanitizePalette(palette);
         if (sanitized == PALETTE_DYNAMIC && !isDynamicColorSupported()) {
@@ -214,21 +289,34 @@ public final class ThemeMode {
                 return R.style.ThemeOverlay_NewTube_Palette_Lavender;
             case PALETTE_ROSE:
                 return R.style.ThemeOverlay_NewTube_Palette_Rose;
+            case PALETTE_AMBER:
+                return R.style.ThemeOverlay_NewTube_Palette_Amber;
+            case PALETTE_TEAL:
+                return R.style.ThemeOverlay_NewTube_Palette_Teal;
+            case PALETTE_CRIMSON:
+                return R.style.ThemeOverlay_NewTube_Palette_Crimson;
+            case PALETTE_NORD:
+                return R.style.ThemeOverlay_NewTube_Palette_Nord;
+            case PALETTE_MONOCHROME:
+                return R.style.ThemeOverlay_NewTube_Palette_Monochrome;
+            case PALETTE_CUSTOM:
+                return R.style.ThemeOverlay_NewTube_Palette_Custom;
             default:
                 return 0;
         }
     }
 
-    /** The look a screen should be drawn with now: {@link #desiredNight}, pure black, and palette. */
+    /** The look a screen should be drawn with now: night, pure black, palette, and expressive flag. */
     public static int desiredLook(@NonNull Context context) {
-        return look(desiredNight(context), sPureBlack, effectivePalette(sPalette));
+        return look(desiredNight(context), sPureBlack, effectivePalette(sPalette), sExpressive);
     }
 
-    /** The look a themed context resolves with now: its night bits, pure black, and palette. */
+    /** The look a themed context resolves with now: night, pure black, palette, and expressive flag. */
     public static int currentLook(@NonNull Context context) {
         Resources.Theme theme = context.getTheme();
         return currentNight(context)
                 | (hasPureBlack(theme) ? LOOK_PURE_BLACK : 0)
+                | (hasExpressive(theme) ? LOOK_EXPRESSIVE : 0)
                 | (currentPalette(theme) << LOOK_PALETTE_SHIFT);
     }
 
@@ -242,20 +330,32 @@ public final class ThemeMode {
         return (look & LOOK_PALETTE_MASK) >>> LOOK_PALETTE_SHIFT;
     }
 
+    /** Whether M3 Expressive accents are active in a look. */
+    static boolean isExpressiveOf(int look) {
+        return (look & LOOK_EXPRESSIVE) != 0;
+    }
+
     /** Pure black is a dark-side setting: the light side never gets it. */
     static int look(int night, boolean pureBlack) {
         return night | (pureBlack && night == Configuration.UI_MODE_NIGHT_YES ? LOOK_PURE_BLACK : 0);
     }
 
-    /** Full look value encoding night mode, dark-side pure black, and active color palette. */
+    /** Look value encoding night mode, dark-side pure black, and active color palette. */
     static int look(int night, boolean pureBlack, int palette) {
-        return look(night, pureBlack) | (sanitizePalette(palette) << LOOK_PALETTE_SHIFT);
+        return look(night, pureBlack, palette, false);
+    }
+
+    /** Full look value encoding night mode, pure black, palette, and non-Classic expressive accents. */
+    static int look(int night, boolean pureBlack, int palette, boolean expressive) {
+        int sanitized = sanitizePalette(palette);
+        int expressiveBit = (expressive && sanitized != PALETTE_DEFAULT) ? LOOK_EXPRESSIVE : 0;
+        return look(night, pureBlack) | expressiveBit | (sanitized << LOOK_PALETTE_SHIFT);
     }
 
     /**
-     * Lays the selected Material You palette and pure-black overlays over a theme that doesn't
-     * have them yet. Palette goes first so Pure black can still force dark page backgrounds to
-     * #000000 while keeping the palette's accent color.
+     * Lays the selected Material You palette, optional Expressive overlay, and pure-black overlay
+     * over a theme that doesn't have them yet. Layering order:
+     * Base -> Palette -> Expressive (optional) -> PureBlack (optional dark-side only).
      */
     public static void applyPalette(@NonNull Context context) {
         int palette = effectivePalette(sPalette);
@@ -266,6 +366,9 @@ public final class ThemeMode {
                 theme.applyStyle(overlay, true);
             }
         }
+        if (wantsExpressive(palette) && !hasExpressive(theme)) {
+            theme.applyStyle(R.style.ThemeOverlay_NewTube_Expressive, true);
+        }
         if (wantsPureBlack(context) && !hasPureBlack(theme)) {
             theme.applyStyle(R.style.ThemeOverlay_NewTube_PureBlack, true);
         }
@@ -275,31 +378,31 @@ public final class ThemeMode {
         return (look(currentNight(context), sPureBlack) & LOOK_PURE_BLACK) != 0;
     }
 
+    private static boolean wantsExpressive(int effectivePalette) {
+        return sExpressive && effectivePalette != PALETTE_DEFAULT;
+    }
+
     /**
-     * Rebuilds a live screen's theme with or without the pure-black overlay, for a screen that
-     * changes in place (the player): from its base context's theme plus the styles the screen set
-     * ({@link MobileActivity#onApplyThemeResource}), exactly as the screen was first themed, then
-     * copied over its theme.
-     *
-     * <p>Why not just lay the other overlay on top: Android 15's ThemeKey de-duplicates a style
-     * applied a second time by moving it to the end of the key without rehashing it, and the
-     * drawable cache's keys share those arrays, so a theme that went black, back, and black again
-     * matched the cache entry of the middle step - the watch page's cards kept the dark grey
-     * (verified on an API 35 emulator). A rebuilt theme only ever holds each style once.</p>
+     * Rebuilds a live screen's theme from scratch to avoid Android 15's ThemeKey dedup bug.
      */
-    static void rebuildTheme(@NonNull MobileActivity screen, boolean pureBlack, int palette) {
+    static void rebuildTheme(@NonNull MobileActivity screen, boolean pureBlack, int palette, boolean expressive) {
         Resources.Theme fresh = buildTheme(screen.getResources(), screen.getBaseContext().getTheme(),
-                screen.getAppliedThemeStyles(), pureBlack, palette);
+                screen.getAppliedThemeStyles(), pureBlack, palette, expressive);
         screen.getTheme().setTo(fresh);
     }
 
     static Resources.Theme buildTheme(@NonNull Resources res, Resources.Theme base, @NonNull List<Integer> styles,
                                       boolean pureBlack) {
-        return buildTheme(res, base, styles, pureBlack, PALETTE_DEFAULT);
+        return buildTheme(res, base, styles, pureBlack, PALETTE_DEFAULT, false);
     }
 
     static Resources.Theme buildTheme(@NonNull Resources res, Resources.Theme base, @NonNull List<Integer> styles,
                                       boolean pureBlack, int palette) {
+        return buildTheme(res, base, styles, pureBlack, palette, false);
+    }
+
+    static Resources.Theme buildTheme(@NonNull Resources res, Resources.Theme base, @NonNull List<Integer> styles,
+                                      boolean pureBlack, int palette, boolean expressive) {
         Resources.Theme fresh = res.newTheme();
         if (base != null) {
             fresh.setTo(base);
@@ -307,9 +410,13 @@ public final class ThemeMode {
         for (int style : styles) {
             fresh.applyStyle(style, true);
         }
-        int overlay = paletteOverlayRes(palette);
+        int effective = effectivePalette(palette);
+        int overlay = paletteOverlayRes(effective);
         if (overlay != 0) {
             fresh.applyStyle(overlay, true);
+        }
+        if (expressive && effective != PALETTE_DEFAULT) {
+            fresh.applyStyle(R.style.ThemeOverlay_NewTube_Expressive, true);
         }
         if (pureBlack) {
             fresh.applyStyle(R.style.ThemeOverlay_NewTube_PureBlack, true);
@@ -317,10 +424,20 @@ public final class ThemeMode {
         return fresh;
     }
 
-    /** A page colour of the context's theme (attrs_mobile.xml), for code that paints one itself. */
+    /** A page colour of the context's theme (attrs_mobile.xml), with runtime derivation for Custom palette. */
     public static int color(@NonNull Context context, int attr) {
+        Resources.Theme theme = context.getTheme();
+        if (currentPalette(theme) == PALETTE_CUSTOM) {
+            boolean dark = currentNight(context) == Configuration.UI_MODE_NIGHT_YES;
+            boolean pureBlack = hasPureBlack(theme);
+            boolean expressive = hasExpressive(theme);
+            Integer derived = customTonalColorOrNull(attr, sCustomAccent, dark, pureBlack, expressive);
+            if (derived != null) {
+                return derived;
+            }
+        }
         TypedValue value = new TypedValue();
-        if (context.getTheme().resolveAttribute(attr, value, true)) {
+        if (theme.resolveAttribute(attr, value, true)) {
             if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
                     && value.type <= TypedValue.TYPE_LAST_COLOR_INT) {
                 return value.data;
@@ -332,9 +449,204 @@ public final class ThemeMode {
         return Color.BLACK;
     }
 
+    /** Returns true when the context is using an expressive non-Classic, non-Monochrome palette. */
+    public static boolean usesExpressiveWordmarkTint(@NonNull Context context) {
+        Resources.Theme theme = context.getTheme();
+        int palette = currentPalette(theme);
+        return hasExpressive(theme) && palette != PALETTE_DEFAULT && palette != PALETTE_MONOCHROME;
+    }
+
+    /** Parses #RRGGBB, RRGGBB, #RGB, or RGB into an opaque ARGB color int, or null if invalid. */
+    public static Integer parseHexColor(String input) {
+        if (input == null) {
+            return null;
+        }
+        String s = input.trim();
+        if (s.startsWith("#")) {
+            s = s.substring(1);
+        }
+        if (s.length() == 3) {
+            char r = s.charAt(0);
+            char g = s.charAt(1);
+            char b = s.charAt(2);
+            s = "" + r + r + g + g + b + b;
+        }
+        if (s.length() != 6) {
+            return null;
+        }
+        try {
+            return 0xFF000000 | Integer.parseInt(s, 16);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    public static String formatHexColor(int color) {
+        return String.format(java.util.Locale.US, "#%06X", (0x00FFFFFF & color));
+    }
+
+    /** Picks dark (#111111) or white (#FFFFFF) foreground ink based on WCAG relative luminance. */
+    public static int contrastTextColor(int background) {
+        double r = linearize(((background >> 16) & 0xFF) / 255.0);
+        double g = linearize(((background >> 8) & 0xFF) / 255.0);
+        double b = linearize((background & 0xFF) / 255.0);
+        double lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        return lum > 0.42 ? 0xFF111111 : 0xFFFFFFFF;
+    }
+
+    private static double linearize(double c) {
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    /** Derives a harmonious M3 tonal color for {@code attr} from any user-picked {@code seed} color. */
+    public static int customTonalColor(int attr, int seed, boolean dark, boolean pureBlack, boolean expressive) {
+        Integer color = customTonalColorOrNull(attr, seed, dark, pureBlack, expressive);
+        return color != null ? color : Color.BLACK;
+    }
+
+    private static Integer customTonalColorOrNull(int attr, int seed, boolean dark, boolean pureBlack, boolean expressive) {
+        int accent = dark ? shiftLightness(seed, 0.78f, 0.82f) : shiftLightness(seed, 0.42f, 0.85f);
+        int onAccent = dark ? shiftLightness(seed, 0.16f, 0.80f) : contrastTextColor(accent);
+        if (dark && contrastTextColor(accent) != 0xFF111111) {
+            onAccent = contrastTextColor(accent);
+        }
+        int bg = dark
+                ? (pureBlack ? 0xFF000000 : blend(0xFF0D0E10, accent, 0.07f))
+                : blend(0xFFFFFFFF, accent, 0.04f);
+
+        if (attr == R.attr.colorAccent || attr == R.attr.colorPrimary || attr == R.attr.colorControlActivated) {
+            return accent;
+        }
+        if (attr == R.attr.colorPrimaryDark) {
+            return dark ? shiftLightness(seed, 0.68f, 0.82f) : shiftLightness(seed, 0.34f, 0.85f);
+        }
+        if (attr == R.attr.newtubeColorOnAccent) {
+            return onAccent;
+        }
+        if (attr == R.attr.colorSecondary) {
+            return dark ? shiftLightness(seed, 0.76f, 0.35f) : shiftLightness(seed, 0.38f, 0.35f);
+        }
+        if (attr == R.attr.newtubeColorSecondaryContainer) {
+            return dark ? shiftLightness(seed, 0.28f, 0.55f) : blend(0xFFFFFFFF, accent, 0.18f);
+        }
+        if (attr == R.attr.newtubeColorOnSecondaryContainer) {
+            return dark ? shiftLightness(seed, 0.88f, 0.75f) : shiftLightness(seed, 0.16f, 0.70f);
+        }
+        if (attr == R.attr.newtubeColorTonalPill) {
+            return dark
+                    ? (pureBlack ? 0xFF222222 : blend(0xFF141518, accent, 0.14f))
+                    : blend(0xFFFFFFFF, accent, 0.11f);
+        }
+        if (attr == R.attr.newtubeColorOutline) {
+            return ((dark ? 0x33 : 0x29) << 24) | (accent & 0x00FFFFFF);
+        }
+        if (attr == R.attr.newtubeColorBackground) {
+            return bg;
+        }
+        if (attr == R.attr.newtubeColorBackgroundScrim) {
+            return (0x66 << 24) | (bg & 0x00FFFFFF);
+        }
+        if (attr == R.attr.newtubeColorNavigationBar) {
+            return dark
+                    ? (pureBlack ? 0xFF000000 : blend(0xFF101114, accent, 0.09f))
+                    : blend(0xFFFFFFFF, accent, 0.06f);
+        }
+        if (attr == R.attr.newtubeColorSurface) {
+            return dark
+                    ? (pureBlack ? 0xFF121212 : blend(0xFF141518, accent, 0.11f))
+                    : blend(0xFFFFFFFF, accent, 0.08f);
+        }
+        if (attr == R.attr.newtubeColorCard || attr == R.attr.newtubeColorCommentParent) {
+            return dark
+                    ? (pureBlack ? 0xFF1A1A1A : blend(0xFF1A1C20, accent, 0.14f))
+                    : blend(0xFFFFFFFF, accent, 0.12f);
+        }
+        if (attr == R.attr.newtubeColorField) {
+            return dark
+                    ? (pureBlack ? 0xFF1A1A1A : blend(0xFF16181C, accent, 0.12f))
+                    : blend(0xFFFFFFFF, accent, 0.12f);
+        }
+        if (attr == R.attr.newtubeColorPrimaryButton) {
+            return expressive ? accent : (dark ? 0xFFF1F1F1 : 0xFF0F0F0F);
+        }
+        if (attr == R.attr.newtubeColorOnPrimaryButton) {
+            return expressive ? onAccent : (dark ? 0xFF0F0F0F : 0xFFFFFFFF);
+        }
+        if (attr == R.attr.newtubeColorProgress) {
+            return expressive ? accent : 0xFFFF0033;
+        }
+        return null;
+    }
+
+    private static int blend(int base, int overlay, float t) {
+        float inv = 1f - t;
+        int r = Math.round(((base >> 16) & 0xFF) * inv + ((overlay >> 16) & 0xFF) * t);
+        int g = Math.round(((base >> 8) & 0xFF) * inv + ((overlay >> 8) & 0xFF) * t);
+        int b = Math.round((base & 0xFF) * inv + (overlay & 0xFF) * t);
+        return 0xFF000000 | (clampByte(r) << 16) | (clampByte(g) << 8) | clampByte(b);
+    }
+
+    /** Converts RGB -> HSL, replaces lightness (clamping saturation), and converts back to opaque ARGB. */
+    private static int shiftLightness(int rgb, float targetL, float maxS) {
+        float r = ((rgb >> 16) & 0xFF) / 255f;
+        float g = ((rgb >> 8) & 0xFF) / 255f;
+        float b = (rgb & 0xFF) / 255f;
+        float max = Math.max(r, Math.max(g, b));
+        float min = Math.min(r, Math.min(g, b));
+        float d = max - min;
+        float h = 0f;
+        float s = 0f;
+        float l = (max + min) / 2f;
+        if (d > 1e-5f) {
+            s = l > 0.5f ? d / (2f - max - min) : d / (max + min);
+            if (max == r) {
+                h = ((g - b) / d) + (g < b ? 6f : 0f);
+            } else if (max == g) {
+                h = ((b - r) / d) + 2f;
+            } else {
+                h = ((r - g) / d) + 4f;
+            }
+            h /= 6f;
+        }
+        s = Math.min(s, maxS);
+        return hslToRgb(h, s, targetL);
+    }
+
+    private static int hslToRgb(float h, float s, float l) {
+        if (s <= 1e-5f) {
+            int v = clampByte(Math.round(l * 255f));
+            return 0xFF000000 | (v << 16) | (v << 8) | v;
+        }
+        float q = l < 0.5f ? l * (1f + s) : l + s - l * s;
+        float p = 2f * l - q;
+        int r = clampByte(Math.round(hueToRgb(p, q, h + 1f / 3f) * 255f));
+        int g = clampByte(Math.round(hueToRgb(p, q, h) * 255f));
+        int b = clampByte(Math.round(hueToRgb(p, q, h - 1f / 3f) * 255f));
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private static float hueToRgb(float p, float q, float t) {
+        if (t < 0f) t += 1f;
+        if (t > 1f) t -= 1f;
+        if (t < 1f / 6f) return p + (q - p) * 6f * t;
+        if (t < 1f / 2f) return q;
+        if (t < 2f / 3f) return p + (q - p) * (2f / 3f - t) * 6f;
+        return p;
+    }
+
+    private static int clampByte(int v) {
+        return Math.max(0, Math.min(255, v));
+    }
+
     private static boolean hasPureBlack(@NonNull Resources.Theme theme) {
         TypedValue value = new TypedValue();
         return theme.resolveAttribute(R.attr.newtubePureBlack, value, true)
+                && value.type == TypedValue.TYPE_INT_BOOLEAN && value.data != 0;
+    }
+
+    static boolean hasExpressive(@NonNull Resources.Theme theme) {
+        TypedValue value = new TypedValue();
+        return theme.resolveAttribute(R.attr.newtubeExpressive, value, true)
                 && value.type == TypedValue.TYPE_INT_BOOLEAN && value.data != 0;
     }
 
@@ -400,9 +712,12 @@ public final class ThemeMode {
         }
         boolean pureBlack = wantsPureBlack(activity);
         int palette = effectivePalette(sPalette);
-        if (hasPureBlack(activity.getTheme()) != pureBlack || currentPalette(activity.getTheme()) != palette) {
+        boolean expressive = wantsExpressive(palette);
+        if (hasPureBlack(activity.getTheme()) != pureBlack
+                || currentPalette(activity.getTheme()) != palette
+                || hasExpressive(activity.getTheme()) != expressive) {
             if (activity instanceof MobileActivity) {
-                rebuildTheme((MobileActivity) activity, pureBlack, palette);
+                rebuildTheme((MobileActivity) activity, pureBlack, palette, expressive);
             } else {
                 applyPalette(activity);
             }
@@ -502,7 +817,7 @@ public final class ThemeMode {
     }
 
     static int sanitizePalette(int palette) {
-        return palette >= PALETTE_DEFAULT && palette <= PALETTE_ROSE ? palette : PALETTE_DEFAULT;
+        return palette >= PALETTE_DEFAULT && palette <= PALETTE_CUSTOM ? palette : PALETTE_DEFAULT;
     }
 
     static String name(int mode) {
@@ -523,6 +838,18 @@ public final class ThemeMode {
                 return "lavender";
             case PALETTE_ROSE:
                 return "rose";
+            case PALETTE_AMBER:
+                return "amber";
+            case PALETTE_TEAL:
+                return "teal";
+            case PALETTE_CRIMSON:
+                return "crimson";
+            case PALETTE_NORD:
+                return "nord";
+            case PALETTE_MONOCHROME:
+                return "monochrome";
+            case PALETTE_CUSTOM:
+                return "custom";
             default:
                 return "default";
         }

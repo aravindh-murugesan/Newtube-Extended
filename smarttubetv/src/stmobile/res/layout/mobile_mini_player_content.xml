@@ -203,7 +203,7 @@
         android:layout_gravity="bottom"
         android:max="1000"
         android:progressBackgroundTint="@color/mobile_color_progress_track"
-        android:progressTint="@color/mobile_color_progress"
+        android:progressTint="?attr/newtubeColorProgress"
         tools:progress="400" />
 
 </FrameLayout>

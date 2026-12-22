@@ -413,7 +413,11 @@ public abstract class MobileActivity extends MotherActivity {
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 
-        window.setStatusBarColor(ThemeMode.color(this, R.attr.newtubeColorBackground));
+        int bgColor = ThemeMode.color(this, R.attr.newtubeColorBackground);
+        if (ThemeMode.getPalette() == ThemeMode.PALETTE_CUSTOM) {
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bgColor));
+        }
+        window.setStatusBarColor(bgColor);
         // NEWTUBE(theme): the page colour, except black below Android 8.1 in the light theme -
         // those can't draw dark navigation buttons (mobile_color_navigation_bar).
         window.setNavigationBarColor(ThemeMode.color(this, R.attr.newtubeColorNavigationBar));

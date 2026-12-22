@@ -19,4 +19,14 @@
     <attr name="newtubeColorSurface" format="color" />
     <attr name="newtubeColorCard" format="color" />
     <attr name="newtubeColorCommentParent" format="color" />
+    <!-- NEWTUBE(material-you): expressive M3 container, button, pill, outline, and progress tokens. -->
+    <attr name="newtubeExpressive" format="boolean" />
+    <attr name="newtubeColorOnAccent" format="color" />
+    <attr name="newtubeColorPrimaryButton" format="color" />
+    <attr name="newtubeColorOnPrimaryButton" format="color" />
+    <attr name="newtubeColorSecondaryContainer" format="color" />
+    <attr name="newtubeColorOnSecondaryContainer" format="color" />
+    <attr name="newtubeColorTonalPill" format="color" />
+    <attr name="newtubeColorProgress" format="color" />
+    <attr name="newtubeColorOutline" format="color" />
 </resources>

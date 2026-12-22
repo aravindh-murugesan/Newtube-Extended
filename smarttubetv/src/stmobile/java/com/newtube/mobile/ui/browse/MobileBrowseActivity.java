@@ -1032,20 +1032,59 @@ public class MobileBrowseActivity extends MobileActivity
         float density = getResources().getDisplayMetrics().density;
 
         if (island) {
-            mBottomNav.setBackgroundResource(R.drawable.bg_nav_island);
+            int palette = com.newtube.mobile.ui.common.ThemeMode.getPalette();
+            boolean expressiveNonDefault = com.newtube.mobile.ui.common.ThemeMode.isExpressive()
+                    && palette != com.newtube.mobile.ui.common.ThemeMode.PALETTE_DEFAULT;
+            if (palette == com.newtube.mobile.ui.common.ThemeMode.PALETTE_CUSTOM) {
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                bg.setCornerRadius(32f * density);
+                bg.setColor(com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.newtubeColorSurface));
+                bg.setStroke(Math.max(1, Math.round(density)),
+                        com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.newtubeColorOutline));
+                mBottomNav.setBackground(bg);
+            } else {
+                mBottomNav.setBackgroundResource(R.drawable.bg_nav_island);
+            }
             mBottomNav.setElevation(com.newtube.mobile.ui.common.NavBarStylePrefs.ISLAND_ELEVATION_DP * density);
             mBottomNav.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
             mBottomNav.setClipToOutline(true);
-            int accent = com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.colorAccent);
-            int indicator = androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 46);
+            int indicator;
+            if (expressiveNonDefault) {
+                indicator = com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.newtubeColorSecondaryContainer);
+            } else {
+                int accent = com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.colorAccent);
+                indicator = androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 46);
+            }
             mBottomNav.setItemActiveIndicatorEnabled(true);
             mBottomNav.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(indicator));
+            int selectedInk = expressiveNonDefault
+                    ? com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.newtubeColorOnSecondaryContainer)
+                    : androidx.core.content.ContextCompat.getColor(this, R.color.mobile_color_on_surface);
+            int unselectedInk = androidx.core.content.ContextCompat.getColor(
+                    this, R.color.mobile_color_on_surface_secondary);
+            android.content.res.ColorStateList navInk = new android.content.res.ColorStateList(
+                    new int[][] {{android.R.attr.state_checked}, {}},
+                    new int[] {selectedInk, unselectedInk});
+            mBottomNav.setItemIconTintList(navInk);
+            mBottomNav.setItemTextColor(navInk);
         } else {
             mBottomNav.setBackgroundColor(
                     com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.newtubeColorBackground));
             mBottomNav.setElevation(0f);
             mBottomNav.setClipToOutline(false);
             mBottomNav.setItemActiveIndicatorEnabled(false);
+            if (com.newtube.mobile.ui.common.ThemeMode.isExpressive()
+                    && com.newtube.mobile.ui.common.ThemeMode.getPalette() != com.newtube.mobile.ui.common.ThemeMode.PALETTE_DEFAULT) {
+                int selectedInk = com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.colorAccent);
+                int unselectedInk = androidx.core.content.ContextCompat.getColor(
+                        this, R.color.mobile_color_on_surface_secondary);
+                android.content.res.ColorStateList navInk = new android.content.res.ColorStateList(
+                        new int[][] {{android.R.attr.state_checked}, {}},
+                        new int[] {selectedInk, unselectedInk});
+                mBottomNav.setItemIconTintList(navInk);
+                mBottomNav.setItemTextColor(navInk);
+            }
         }
 
         if (styleChanged) {

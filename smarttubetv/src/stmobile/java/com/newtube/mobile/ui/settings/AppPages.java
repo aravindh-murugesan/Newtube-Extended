@@ -78,10 +78,27 @@ final class AppPages {
         palette.option(context.getString(R.string.mobile_palette_sunset), ThemeMode.PALETTE_SUNSET);
         palette.option(context.getString(R.string.mobile_palette_lavender), ThemeMode.PALETTE_LAVENDER);
         palette.option(context.getString(R.string.mobile_palette_rose), ThemeMode.PALETTE_ROSE);
+        palette.option(context.getString(R.string.mobile_palette_amber), ThemeMode.PALETTE_AMBER);
+        palette.option(context.getString(R.string.mobile_palette_teal), ThemeMode.PALETTE_TEAL);
+        palette.option(context.getString(R.string.mobile_palette_crimson), ThemeMode.PALETTE_CRIMSON);
+        palette.option(context.getString(R.string.mobile_palette_nord), ThemeMode.PALETTE_NORD);
+        palette.option(context.getString(R.string.mobile_palette_monochrome), ThemeMode.PALETTE_MONOCHROME);
+        palette.option(context.getString(R.string.mobile_palette_custom),
+                context.getString(R.string.mobile_palette_custom_desc), ThemeMode.PALETTE_CUSTOM);
         rows.add(palette.bind(
                 () -> ThemeMode.isDynamicColorSupported() || ThemeMode.getPalette() != ThemeMode.PALETTE_DYNAMIC
                         ? ThemeMode.getPalette() : ThemeMode.PALETTE_DEFAULT,
                 id -> ThemeMode.setPalette(context, id)));
+
+        rows.add(SettingsRow.action(0,
+                context.getString(R.string.mobile_settings_custom_accent),
+                () -> ThemeMode.formatHexColor(ThemeMode.getCustomAccent()),
+                page -> showCustomAccentDialog(page)));
+
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_theme_expressive),
+                context.getString(R.string.mobile_settings_theme_expressive_summary),
+                ThemeMode::isExpressive, on -> ThemeMode.setExpressive(context, on))
+                .enabledWhen(() -> ThemeMode.getPalette() != ThemeMode.PALETTE_DEFAULT));
 
         // NEWTUBE(nav-island): standard flat bottom bar vs floating pill island.
         rows.add(SettingsRow.<String>choice(context.getString(R.string.mobile_settings_nav_bar_style))
@@ -113,6 +130,127 @@ final class AppPages {
                 generalData::is24HourLocaleEnabled, generalData::set24HourLocaleEnabled).needsRestart());
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_general), rows);
+    }
+
+    /** NEWTUBE(material-you): swatch + live hex code picker for the user-controlled Custom palette. */
+    private static void showCustomAccentDialog(@NonNull SettingsPageFragment page) {
+        Context context = page.requireContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int pad = Math.round(20 * density);
+
+        android.widget.LinearLayout root = new android.widget.LinearLayout(context);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setPadding(pad, Math.round(12 * density), pad, Math.round(4 * density));
+
+        android.widget.LinearLayout previewRow = new android.widget.LinearLayout(context);
+        previewRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        previewRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        android.view.View previewDot = new android.view.View(context);
+        int previewSize = Math.round(40 * density);
+        android.widget.LinearLayout.LayoutParams dotLp =
+                new android.widget.LinearLayout.LayoutParams(previewSize, previewSize);
+        dotLp.setMarginEnd(Math.round(14 * density));
+        previewDot.setLayoutParams(dotLp);
+
+        android.widget.EditText hexInput = new android.widget.EditText(context);
+        hexInput.setSingleLine(true);
+        hexInput.setHint(R.string.mobile_settings_custom_accent_hint);
+        hexInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        hexInput.setText(ThemeMode.formatHexColor(ThemeMode.getCustomAccent()));
+        hexInput.setSelection(hexInput.getText().length());
+        android.widget.LinearLayout.LayoutParams inputLp =
+                new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        hexInput.setLayoutParams(inputLp);
+
+        int[] selectedColor = {ThemeMode.getCustomAccent()};
+        Runnable updatePreview = () -> {
+            android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            circle.setColor(selectedColor[0]);
+            circle.setStroke(Math.max(1, Math.round(density)),
+                    androidx.core.content.ContextCompat.getColor(context, R.color.mobile_color_divider));
+            previewDot.setBackground(circle);
+        };
+        updatePreview.run();
+
+        previewRow.addView(previewDot);
+        previewRow.addView(hexInput);
+        root.addView(previewRow);
+
+        android.widget.GridLayout grid = new android.widget.GridLayout(context);
+        grid.setColumnCount(6);
+        grid.setUseDefaultMargins(false);
+        android.widget.LinearLayout.LayoutParams gridLp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        gridLp.topMargin = Math.round(16 * density);
+        grid.setLayoutParams(gridLp);
+
+        int swatchSize = Math.round(36 * density);
+        int swatchMargin = Math.round(6 * density);
+        for (int swatch : ThemeMode.CUSTOM_ACCENT_SWATCHES) {
+            android.view.View dot = new android.view.View(context);
+            android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+            d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            d.setColor(swatch);
+            d.setStroke(Math.max(1, Math.round(density)), 0x33FFFFFF);
+            dot.setBackground(d);
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
+            lp.width = swatchSize;
+            lp.height = swatchSize;
+            lp.setMargins(swatchMargin, swatchMargin, swatchMargin, swatchMargin);
+            dot.setLayoutParams(lp);
+            dot.setContentDescription(ThemeMode.formatHexColor(swatch));
+            dot.setOnClickListener(v -> {
+                selectedColor[0] = swatch;
+                String hex = ThemeMode.formatHexColor(swatch);
+                hexInput.setText(hex);
+                hexInput.setSelection(hex.length());
+                hexInput.setError(null);
+                updatePreview.run();
+            });
+            grid.addView(dot);
+        }
+        root.addView(grid);
+
+        hexInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                Integer parsed = ThemeMode.parseHexColor(s != null ? s.toString() : null);
+                if (parsed != null) {
+                    selectedColor[0] = parsed;
+                    hexInput.setError(null);
+                    updatePreview.run();
+                }
+            }
+        });
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(context, R.style.MobileAlertDialog)
+                .setTitle(R.string.mobile_settings_custom_accent_dialog_title)
+                .setView(root)
+                .setPositiveButton(R.string.mobile_settings_custom_accent_apply, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        dialog.setOnShowListener(d -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    Integer parsed = ThemeMode.parseHexColor(hexInput.getText().toString());
+                    if (parsed == null) {
+                        hexInput.setError(context.getString(R.string.mobile_settings_custom_accent_invalid));
+                        return;
+                    }
+                    ThemeMode.setCustomAccent(context, parsed);
+                    dialog.dismiss();
+                    page.rebuild();
+                }));
+        dialog.show();
+        page.showDialog(dialog);
     }
 
     /** The tab NewTube opens on: the enabled sections, then pinned channels and playlists. */

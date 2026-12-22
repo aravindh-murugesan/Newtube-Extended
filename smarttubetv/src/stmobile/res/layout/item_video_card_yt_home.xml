@@ -71,7 +71,7 @@
                 android:layout_gravity="bottom"
                 android:max="100"
                 android:progressBackgroundTint="@color/mobile_color_progress_track"
-                android:progressTint="@color/mobile_color_progress"
+                android:progressTint="?attr/newtubeColorProgress"
                 android:visibility="gone"
                 tools:progress="40"
                 tools:visibility="visible" />

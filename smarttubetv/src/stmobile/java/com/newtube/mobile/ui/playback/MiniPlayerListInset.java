@@ -22,7 +22,7 @@ public final class MiniPlayerListInset implements ViewTreeObserver.OnGlobalLayou
 
     private final View mCard;
     private final RecyclerView mList;
-    private final int mBasePaddingBottom;
+    private int mBasePaddingBottom;
     private final int mGapPx;
     private int mAppliedExtra;
 
@@ -34,12 +34,25 @@ public final class MiniPlayerListInset implements ViewTreeObserver.OnGlobalLayou
     }
 
     /** Keep {@code list}'s bottom padding clear of {@code card} whenever the card is shown. */
-    public static void attach(View card, RecyclerView list) {
+    public static MiniPlayerListInset attach(View card, RecyclerView list) {
         if (card == null || list == null) {
-            return;
+            return null;
         }
         list.setClipToPadding(false);
-        card.getViewTreeObserver().addOnGlobalLayoutListener(new MiniPlayerListInset(card, list));
+        MiniPlayerListInset inset = new MiniPlayerListInset(card, list);
+        card.getViewTreeObserver().addOnGlobalLayoutListener(inset);
+        return inset;
+    }
+
+    /** Update the underlying bottom padding (e.g. for a floating island nav bar) without losing the mini-player clearance. */
+    public void setBasePaddingBottom(int basePaddingBottom) {
+        int safe = Math.max(0, basePaddingBottom);
+        if (safe == mBasePaddingBottom) {
+            return;
+        }
+        mBasePaddingBottom = safe;
+        mList.setPadding(mList.getPaddingLeft(), mList.getPaddingTop(),
+                mList.getPaddingRight(), mBasePaddingBottom + mAppliedExtra);
     }
 
     @Override

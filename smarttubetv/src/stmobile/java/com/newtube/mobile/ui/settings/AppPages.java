@@ -83,6 +83,17 @@ final class AppPages {
                         ? ThemeMode.getPalette() : ThemeMode.PALETTE_DEFAULT,
                 id -> ThemeMode.setPalette(context, id)));
 
+        // NEWTUBE(nav-island): standard flat bottom bar vs floating pill island.
+        rows.add(SettingsRow.<String>choice(context.getString(R.string.mobile_settings_nav_bar_style))
+                .option(context.getString(R.string.mobile_settings_nav_bar_classic),
+                        context.getString(R.string.mobile_settings_nav_bar_classic_desc),
+                        com.newtube.mobile.ui.common.NavBarStylePrefs.STYLE_CLASSIC)
+                .option(context.getString(R.string.mobile_settings_nav_bar_island),
+                        context.getString(R.string.mobile_settings_nav_bar_island_desc),
+                        com.newtube.mobile.ui.common.NavBarStylePrefs.STYLE_ISLAND)
+                .bind(() -> com.newtube.mobile.ui.common.NavBarStylePrefs.getStyle(context),
+                        style -> com.newtube.mobile.ui.common.NavBarStylePrefs.setStyle(context, style)));
+
         LanguageSettingsPresenter language = LanguageSettingsPresenter.instance(context);
         rows.add(SettingsRow.fromRadio(language.createLanguageCategory(),
                 context.getString(R.string.mobile_settings_language)).needsRestart());

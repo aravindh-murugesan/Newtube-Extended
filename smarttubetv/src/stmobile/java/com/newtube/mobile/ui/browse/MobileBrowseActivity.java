@@ -155,6 +155,9 @@ public class MobileBrowseActivity extends MobileActivity
     private GridLayoutManager mLayoutManager;
     private VideoCardAdapter mAdapter;
     private BottomNavigationView mBottomNav;
+    private com.newtube.mobile.ui.playback.MiniPlayerListInset mMiniListInset;
+    private int mSystemBottomInsetPx;
+    private String mAppliedNavBarStyle;
     // "You" tab panel (account header + grouped section rows + Settings row; replaces the drawer).
     private View mYouPanel;
     private LinearLayout mYouRows;
@@ -320,7 +323,7 @@ public class MobileBrowseActivity extends MobileActivity
         mMiniProgress = findViewById(R.id.mobile_mini_progress);
         setupMiniPlayerBar();
         // NEWTUBE(mini-inset): the last card can scroll clear of the docked mini-player.
-        com.newtube.mobile.ui.playback.MiniPlayerListInset.attach(mMiniPlayerBar, mContentGrid);
+        mMiniListInset = com.newtube.mobile.ui.playback.MiniPlayerListInset.attach(mMiniPlayerBar, mContentGrid);
     }
 
     private void setupSwipeRefresh() {
@@ -559,8 +562,12 @@ public class MobileBrowseActivity extends MobileActivity
 
     @Override
     public int getMiniCardBottomOffsetPx() {
-        // The card floats above the 56dp Material bottom-nav row (see activity_mobile_browse.xml).
-        return Math.round(56 * getResources().getDisplayMetrics().density);
+        // Above the 56dp flat bar, or above the floating island pill + its bottom margin and inset.
+        return com.newtube.mobile.ui.common.NavBarStylePrefs.miniCardBottomOffsetPx(
+                com.newtube.mobile.ui.common.NavBarStylePrefs.getStyle(this),
+                mBottomNav != null ? mBottomNav.getHeight() : 0,
+                mSystemBottomInsetPx,
+                getResources().getDisplayMetrics().density);
     }
 
     @Override
@@ -993,6 +1000,118 @@ public class MobileBrowseActivity extends MobileActivity
                 onNavItemChosen(item.getItemId());
             }
         });
+        // NEWTUBE(nav-island): replace Material's internal paddingBottomSystemWindowInsets listener
+        // so Island mode puts the gesture-bar inset in bottomMargin instead of stretching the pill.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(mBottomNav, (v, insets) -> {
+            int bottom = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom;
+            if (bottom != mSystemBottomInsetPx) {
+                mSystemBottomInsetPx = bottom;
+                applyNavBarInsets();
+            }
+            return insets;
+        });
+        mBottomNav.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (bottom - top != oldBottom - oldTop) {
+                applyScrollPaddingForNavBar();
+            }
+        });
+        applyNavBarStyle();
+        androidx.core.view.ViewCompat.requestApplyInsets(mBottomNav);
+    }
+
+    /** Apply Classic flat bar or Floating Island pill style (safe to call repeatedly on resume). */
+    private void applyNavBarStyle() {
+        if (mBottomNav == null) {
+            return;
+        }
+        String style = com.newtube.mobile.ui.common.NavBarStylePrefs.getStyle(this);
+        boolean styleChanged = !style.equals(mAppliedNavBarStyle);
+        mAppliedNavBarStyle = style;
+        boolean island = com.newtube.mobile.ui.common.NavBarStylePrefs.isIslandStyle(style);
+        float density = getResources().getDisplayMetrics().density;
+
+        if (island) {
+            mBottomNav.setBackgroundResource(R.drawable.bg_nav_island);
+            mBottomNav.setElevation(com.newtube.mobile.ui.common.NavBarStylePrefs.ISLAND_ELEVATION_DP * density);
+            mBottomNav.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            mBottomNav.setClipToOutline(true);
+            int accent = com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.colorAccent);
+            int indicator = androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 46);
+            mBottomNav.setItemActiveIndicatorEnabled(true);
+            mBottomNav.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(indicator));
+        } else {
+            mBottomNav.setBackgroundColor(
+                    com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.newtubeColorBackground));
+            mBottomNav.setElevation(0f);
+            mBottomNav.setClipToOutline(false);
+            mBottomNav.setItemActiveIndicatorEnabled(false);
+        }
+
+        if (styleChanged) {
+            for (View container : new View[] {mContentSwipe, mFeedSkeleton, mYouPanel, mErrorContainer}) {
+                if (container == null || !(container.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)) {
+                    continue;
+                }
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                        (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) container.getLayoutParams();
+                if (island) {
+                    lp.bottomToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET;
+                    lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+                } else {
+                    lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET;
+                    lp.bottomToTop = R.id.mobile_bottom_nav;
+                }
+                container.setLayoutParams(lp);
+            }
+            if (mYouPanel instanceof android.widget.ScrollView) {
+                ((android.widget.ScrollView) mYouPanel).setClipToPadding(!island);
+            }
+        }
+        applyNavBarInsets();
+    }
+
+    private void applyNavBarInsets() {
+        if (mBottomNav == null) {
+            return;
+        }
+        boolean island = com.newtube.mobile.ui.common.NavBarStylePrefs.isIsland(this);
+        float density = getResources().getDisplayMetrics().density;
+        int marginH = island ? Math.round(com.newtube.mobile.ui.common.NavBarStylePrefs.ISLAND_MARGIN_H_DP * density) : 0;
+        int marginB = island
+                ? mSystemBottomInsetPx + Math.round(com.newtube.mobile.ui.common.NavBarStylePrefs.ISLAND_MARGIN_BOTTOM_DP * density)
+                : 0;
+        int padB = island ? 0 : mSystemBottomInsetPx;
+
+        if (mBottomNav.getPaddingBottom() != padB) {
+            mBottomNav.setPadding(mBottomNav.getPaddingLeft(), mBottomNav.getPaddingTop(),
+                    mBottomNav.getPaddingRight(), padB);
+        }
+        if (mBottomNav.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                    (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) mBottomNav.getLayoutParams();
+            if (lp.getMarginStart() != marginH || lp.getMarginEnd() != marginH || lp.bottomMargin != marginB) {
+                lp.setMarginStart(marginH);
+                lp.setMarginEnd(marginH);
+                lp.bottomMargin = marginB;
+                mBottomNav.setLayoutParams(lp);
+            }
+        }
+        applyScrollPaddingForNavBar();
+    }
+
+    private void applyScrollPaddingForNavBar() {
+        String style = com.newtube.mobile.ui.common.NavBarStylePrefs.getStyle(this);
+        int navH = mBottomNav != null ? mBottomNav.getHeight() : 0;
+        int extraBottom = com.newtube.mobile.ui.common.NavBarStylePrefs.listBasePaddingBottomPx(
+                style, navH, mSystemBottomInsetPx, getResources().getDisplayMetrics().density);
+        if (mMiniListInset != null) {
+            mMiniListInset.setBasePaddingBottom(extraBottom);
+        }
+        if (mYouPanel != null && mYouPanel.getPaddingBottom() != extraBottom) {
+            mYouPanel.setPadding(mYouPanel.getPaddingLeft(), mYouPanel.getPaddingTop(),
+                    mYouPanel.getPaddingRight(), extraBottom);
+        }
     }
 
     private void onNavItemChosen(int itemId) {
@@ -1916,6 +2035,7 @@ public class MobileBrowseActivity extends MobileActivity
         // callbacks can arrive while DisplayMetrics still describe the player window, so always
         // reconcile the retained GridLayoutManager against Home's current configuration on resume.
         updateGridSpanCount(computeSpanCount());
+        applyNavBarStyle();
     }
 
     /**

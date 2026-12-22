@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NEWTUBE(material-you): theme overlays applied by ThemeMode BEFORE PureBlack so PureBlack
+         can still turn Dark backgrounds #000000 while keeping the palette's accent colors. -->
+
+    <!-- API < 31 fallback: overridden in values-v31/ and values-night-v31/. -->
+    <style name="ThemeOverlay.NewTube.Palette.Dynamic" parent="">
+        <item name="newtubePalette">0</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Ocean" parent="">
+        <item name="newtubePalette">2</item>
+        <item name="colorPrimary">@color/my_ocean_accent</item>
+        <item name="colorPrimaryDark">@color/my_ocean_accent_dark</item>
+        <item name="colorAccent">@color/my_ocean_accent</item>
+        <item name="colorSecondary">@color/my_ocean_secondary</item>
+        <item name="colorControlActivated">@color/my_ocean_accent</item>
+        <item name="newtubeColorBackground">@color/my_ocean_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_ocean_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_ocean_scrim</item>
+        <item name="newtubeColorField">@color/my_ocean_field</item>
+        <item name="newtubeColorSurface">@color/my_ocean_surface</item>
+        <item name="newtubeColorCard">@color/my_ocean_card</item>
+        <item name="newtubeColorCommentParent">@color/my_ocean_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Forest" parent="">
+        <item name="newtubePalette">3</item>
+        <item name="colorPrimary">@color/my_forest_accent</item>
+        <item name="colorPrimaryDark">@color/my_forest_accent_dark</item>
+        <item name="colorAccent">@color/my_forest_accent</item>
+        <item name="colorSecondary">@color/my_forest_secondary</item>
+        <item name="colorControlActivated">@color/my_forest_accent</item>
+        <item name="newtubeColorBackground">@color/my_forest_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_forest_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_forest_scrim</item>
+        <item name="newtubeColorField">@color/my_forest_field</item>
+        <item name="newtubeColorSurface">@color/my_forest_surface</item>
+        <item name="newtubeColorCard">@color/my_forest_card</item>
+        <item name="newtubeColorCommentParent">@color/my_forest_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Sunset" parent="">
+        <item name="newtubePalette">4</item>
+        <item name="colorPrimary">@color/my_sunset_accent</item>
+        <item name="colorPrimaryDark">@color/my_sunset_accent_dark</item>
+        <item name="colorAccent">@color/my_sunset_accent</item>
+        <item name="colorSecondary">@color/my_sunset_secondary</item>
+        <item name="colorControlActivated">@color/my_sunset_accent</item>
+        <item name="newtubeColorBackground">@color/my_sunset_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_sunset_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_sunset_scrim</item>
+        <item name="newtubeColorField">@color/my_sunset_field</item>
+        <item name="newtubeColorSurface">@color/my_sunset_surface</item>
+        <item name="newtubeColorCard">@color/my_sunset_card</item>
+        <item name="newtubeColorCommentParent">@color/my_sunset_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Lavender" parent="">
+        <item name="newtubePalette">5</item>
+        <item name="colorPrimary">@color/my_lavender_accent</item>
+        <item name="colorPrimaryDark">@color/my_lavender_accent_dark</item>
+        <item name="colorAccent">@color/my_lavender_accent</item>
+        <item name="colorSecondary">@color/my_lavender_secondary</item>
+        <item name="colorControlActivated">@color/my_lavender_accent</item>
+        <item name="newtubeColorBackground">@color/my_lavender_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_lavender_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_lavender_scrim</item>
+        <item name="newtubeColorField">@color/my_lavender_field</item>
+        <item name="newtubeColorSurface">@color/my_lavender_surface</item>
+        <item name="newtubeColorCard">@color/my_lavender_card</item>
+        <item name="newtubeColorCommentParent">@color/my_lavender_card</item>
+    </style>
+
+    <style name="ThemeOverlay.NewTube.Palette.Rose" parent="">
+        <item name="newtubePalette">6</item>
+        <item name="colorPrimary">@color/my_rose_accent</item>
+        <item name="colorPrimaryDark">@color/my_rose_accent_dark</item>
+        <item name="colorAccent">@color/my_rose_accent</item>
+        <item name="colorSecondary">@color/my_rose_secondary</item>
+        <item name="colorControlActivated">@color/my_rose_accent</item>
+        <item name="newtubeColorBackground">@color/my_rose_background</item>
+        <item name="newtubeColorNavigationBar">@color/my_rose_nav</item>
+        <item name="newtubeColorBackgroundScrim">@color/my_rose_scrim</item>
+        <item name="newtubeColorField">@color/my_rose_field</item>
+        <item name="newtubeColorSurface">@color/my_rose_surface</item>
+        <item name="newtubeColorCard">@color/my_rose_card</item>
+        <item name="newtubeColorCommentParent">@color/my_rose_card</item>
+    </style>
+</resources>

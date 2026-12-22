@@ -61,18 +61,32 @@ public final class ThemeMode {
     public static final int LIGHT = 1;
     public static final int DARK = 2;
 
+    /** NEWTUBE(material-you): selectable color palettes layered under Pure black. */
+    public static final int PALETTE_DEFAULT = 0;
+    public static final int PALETTE_DYNAMIC = 1;
+    public static final int PALETTE_OCEAN = 2;
+    public static final int PALETTE_FOREST = 3;
+    public static final int PALETTE_SUNSET = 4;
+    public static final int PALETTE_LAVENDER = 5;
+    public static final int PALETTE_ROSE = 6;
+
     private static final String PREFS = "newtube_theme";
     private static final String KEY_MODE = "mode";
     private static final String KEY_PURE_BLACK = "pure_black";
+    private static final String KEY_PALETTE = "palette";
 
     /**
      * Set in a look ({@link #desiredLook}) on top of the night bits when the screen is pure black.
      * Outside {@link Configuration#UI_MODE_NIGHT_MASK}, so {@link #night} recovers the night bits.
      */
     static final int LOOK_PURE_BLACK = 0x100;
+    /** Palette id packed outside both night bits and {@link #LOOK_PURE_BLACK}. */
+    static final int LOOK_PALETTE_SHIFT = 12;
+    static final int LOOK_PALETTE_MASK = 0xF << LOOK_PALETTE_SHIFT;
 
     private static volatile int sMode = SYSTEM;
     private static volatile boolean sPureBlack;
+    private static volatile int sPalette = PALETTE_DEFAULT;
     private static final List<WeakReference<MobileActivity>> sScreens = new ArrayList<>();
 
     private ThemeMode() {
@@ -94,6 +108,7 @@ public final class ThemeMode {
         }
         sMode = sanitize(prefs.getInt(KEY_MODE, SYSTEM));
         sPureBlack = prefs.getBoolean(KEY_PURE_BLACK, false);
+        sPalette = sanitizePalette(prefs.getInt(KEY_PALETTE, PALETTE_DEFAULT));
         MotherActivity.setNightModeSource(context -> forcedNight(sMode));
         applyProcessWide(app, sMode);
     }
@@ -155,14 +170,66 @@ public final class ThemeMode {
         }
     }
 
-    /** The look a screen should be drawn with now: {@link #desiredNight}, plus pure black. */
-    public static int desiredLook(@NonNull Context context) {
-        return look(desiredNight(context), sPureBlack);
+    public static boolean isDynamicColorSupported() {
+        return Build.VERSION.SDK_INT >= 31;
     }
 
-    /** The look a themed context resolves with now: its night bits, plus pure black if its theme has it. */
+    public static int getPalette() {
+        return sPalette;
+    }
+
+    /** Select a Material You palette overlay and bring every open screen over to it. */
+    public static void setPalette(@NonNull Context context, int palette) {
+        palette = sanitizePalette(palette);
+        if (palette == sPalette) {
+            return;
+        }
+        sPalette = palette;
+        prefs(context.getApplicationContext()).edit().putInt(KEY_PALETTE, palette).apply();
+        NetPath.log("theme set palette=" + paletteName(palette));
+        for (MobileActivity screen : liveScreens()) {
+            screen.checkTheme();
+        }
+    }
+
+    static int effectivePalette(int palette) {
+        int sanitized = sanitizePalette(palette);
+        if (sanitized == PALETTE_DYNAMIC && !isDynamicColorSupported()) {
+            return PALETTE_DEFAULT;
+        }
+        return sanitized;
+    }
+
+    static int paletteOverlayRes(int palette) {
+        switch (effectivePalette(palette)) {
+            case PALETTE_DYNAMIC:
+                return R.style.ThemeOverlay_NewTube_Palette_Dynamic;
+            case PALETTE_OCEAN:
+                return R.style.ThemeOverlay_NewTube_Palette_Ocean;
+            case PALETTE_FOREST:
+                return R.style.ThemeOverlay_NewTube_Palette_Forest;
+            case PALETTE_SUNSET:
+                return R.style.ThemeOverlay_NewTube_Palette_Sunset;
+            case PALETTE_LAVENDER:
+                return R.style.ThemeOverlay_NewTube_Palette_Lavender;
+            case PALETTE_ROSE:
+                return R.style.ThemeOverlay_NewTube_Palette_Rose;
+            default:
+                return 0;
+        }
+    }
+
+    /** The look a screen should be drawn with now: {@link #desiredNight}, pure black, and palette. */
+    public static int desiredLook(@NonNull Context context) {
+        return look(desiredNight(context), sPureBlack, effectivePalette(sPalette));
+    }
+
+    /** The look a themed context resolves with now: its night bits, pure black, and palette. */
     public static int currentLook(@NonNull Context context) {
-        return currentNight(context) | (hasPureBlack(context.getTheme()) ? LOOK_PURE_BLACK : 0);
+        Resources.Theme theme = context.getTheme();
+        return currentNight(context)
+                | (hasPureBlack(theme) ? LOOK_PURE_BLACK : 0)
+                | (currentPalette(theme) << LOOK_PALETTE_SHIFT);
     }
 
     /** The night bits of a look. */
@@ -170,20 +237,37 @@ public final class ThemeMode {
         return look & Configuration.UI_MODE_NIGHT_MASK;
     }
 
+    /** The palette id of a look. */
+    static int paletteOf(int look) {
+        return (look & LOOK_PALETTE_MASK) >>> LOOK_PALETTE_SHIFT;
+    }
+
     /** Pure black is a dark-side setting: the light side never gets it. */
     static int look(int night, boolean pureBlack) {
         return night | (pureBlack && night == Configuration.UI_MODE_NIGHT_YES ? LOOK_PURE_BLACK : 0);
     }
 
+    /** Full look value encoding night mode, dark-side pure black, and active color palette. */
+    static int look(int night, boolean pureBlack, int palette) {
+        return look(night, pureBlack) | (sanitizePalette(palette) << LOOK_PALETTE_SHIFT);
+    }
+
     /**
-     * Lays the pure-black overlay over a theme that should have it and doesn't yet: a screen's,
-     * before its window and views exist (MobileActivity.onCreate), and a dialog's whose own style is
-     * a whole app theme (the comment composer), which resets the page colours. Taking it off again
-     * is {@link #syncResources}'s job: a theme can't drop a style laid over it.
+     * Lays the selected Material You palette and pure-black overlays over a theme that doesn't
+     * have them yet. Palette goes first so Pure black can still force dark page backgrounds to
+     * #000000 while keeping the palette's accent color.
      */
     public static void applyPalette(@NonNull Context context) {
-        if (wantsPureBlack(context) && !hasPureBlack(context.getTheme())) {
-            context.getTheme().applyStyle(R.style.ThemeOverlay_NewTube_PureBlack, true);
+        int palette = effectivePalette(sPalette);
+        Resources.Theme theme = context.getTheme();
+        if (palette != PALETTE_DEFAULT && currentPalette(theme) != palette) {
+            int overlay = paletteOverlayRes(palette);
+            if (overlay != 0) {
+                theme.applyStyle(overlay, true);
+            }
+        }
+        if (wantsPureBlack(context) && !hasPureBlack(theme)) {
+            theme.applyStyle(R.style.ThemeOverlay_NewTube_PureBlack, true);
         }
     }
 
@@ -203,20 +287,29 @@ public final class ThemeMode {
      * matched the cache entry of the middle step - the watch page's cards kept the dark grey
      * (verified on an API 35 emulator). A rebuilt theme only ever holds each style once.</p>
      */
-    static void rebuildTheme(@NonNull MobileActivity screen, boolean pureBlack) {
+    static void rebuildTheme(@NonNull MobileActivity screen, boolean pureBlack, int palette) {
         Resources.Theme fresh = buildTheme(screen.getResources(), screen.getBaseContext().getTheme(),
-                screen.getAppliedThemeStyles(), pureBlack);
+                screen.getAppliedThemeStyles(), pureBlack, palette);
         screen.getTheme().setTo(fresh);
     }
 
     static Resources.Theme buildTheme(@NonNull Resources res, Resources.Theme base, @NonNull List<Integer> styles,
                                       boolean pureBlack) {
+        return buildTheme(res, base, styles, pureBlack, PALETTE_DEFAULT);
+    }
+
+    static Resources.Theme buildTheme(@NonNull Resources res, Resources.Theme base, @NonNull List<Integer> styles,
+                                      boolean pureBlack, int palette) {
         Resources.Theme fresh = res.newTheme();
         if (base != null) {
             fresh.setTo(base);
         }
         for (int style : styles) {
             fresh.applyStyle(style, true);
+        }
+        int overlay = paletteOverlayRes(palette);
+        if (overlay != 0) {
+            fresh.applyStyle(overlay, true);
         }
         if (pureBlack) {
             fresh.applyStyle(R.style.ThemeOverlay_NewTube_PureBlack, true);
@@ -243,6 +336,16 @@ public final class ThemeMode {
         TypedValue value = new TypedValue();
         return theme.resolveAttribute(R.attr.newtubePureBlack, value, true)
                 && value.type == TypedValue.TYPE_INT_BOOLEAN && value.data != 0;
+    }
+
+    static int currentPalette(@NonNull Resources.Theme theme) {
+        TypedValue value = new TypedValue();
+        if (theme.resolveAttribute(R.attr.newtubePalette, value, true)
+                && value.type >= TypedValue.TYPE_FIRST_INT
+                && value.type <= TypedValue.TYPE_LAST_INT) {
+            return sanitizePalette(value.data);
+        }
+        return PALETTE_DEFAULT;
     }
 
     /**
@@ -296,9 +399,10 @@ public final class ThemeMode {
             }
         }
         boolean pureBlack = wantsPureBlack(activity);
-        if (hasPureBlack(activity.getTheme()) != pureBlack) {
+        int palette = effectivePalette(sPalette);
+        if (hasPureBlack(activity.getTheme()) != pureBlack || currentPalette(activity.getTheme()) != palette) {
             if (activity instanceof MobileActivity) {
-                rebuildTheme((MobileActivity) activity, pureBlack);
+                rebuildTheme((MobileActivity) activity, pureBlack, palette);
             } else {
                 applyPalette(activity);
             }
@@ -397,8 +501,31 @@ public final class ThemeMode {
         return mode == LIGHT || mode == DARK ? mode : SYSTEM;
     }
 
+    static int sanitizePalette(int palette) {
+        return palette >= PALETTE_DEFAULT && palette <= PALETTE_ROSE ? palette : PALETTE_DEFAULT;
+    }
+
     static String name(int mode) {
         return mode == LIGHT ? "light" : mode == DARK ? "dark" : "system";
+    }
+
+    static String paletteName(int palette) {
+        switch (sanitizePalette(palette)) {
+            case PALETTE_DYNAMIC:
+                return "dynamic";
+            case PALETTE_OCEAN:
+                return "ocean";
+            case PALETTE_FOREST:
+                return "forest";
+            case PALETTE_SUNSET:
+                return "sunset";
+            case PALETTE_LAVENDER:
+                return "lavender";
+            case PALETTE_ROSE:
+                return "rose";
+            default:
+                return "default";
+        }
     }
 
     private static SharedPreferences prefs(Context context) {

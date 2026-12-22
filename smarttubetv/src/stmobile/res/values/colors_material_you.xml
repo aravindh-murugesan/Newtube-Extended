@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NEWTUBE(material-you): curated Material 3 tonal LIGHT palettes (dark in values-night/).
+         All five work on Android 7.0+ without relying on API 31 wallpaper colors. -->
+
+    <!-- Ocean (Blue) -->
+    <color name="my_ocean_accent">#0B57D0</color>
+    <color name="my_ocean_accent_dark">#0842A0</color>
+    <color name="my_ocean_secondary">#44628A</color>
+    <color name="my_ocean_background">#F6F9FF</color>
+    <color name="my_ocean_scrim">#66F6F9FF</color>
+    <color name="my_ocean_surface">#ECF2FB</color>
+    <color name="my_ocean_card">#E2EAF7</color>
+    <color name="my_ocean_field">#E2EAF7</color>
+    <color name="my_ocean_nav">#EFF4FC</color>
+
+    <!-- Forest (Green) -->
+    <color name="my_forest_accent">#1F6E43</color>
+    <color name="my_forest_accent_dark">#155232</color>
+    <color name="my_forest_secondary">#496654</color>
+    <color name="my_forest_background">#F5FAF6</color>
+    <color name="my_forest_scrim">#66F5FAF6</color>
+    <color name="my_forest_surface">#EBF4ED</color>
+    <color name="my_forest_card">#E0ECE3</color>
+    <color name="my_forest_field">#E0ECE3</color>
+    <color name="my_forest_nav">#EDF5EE</color>
+
+    <!-- Sunset (Warm Coral / Terracotta) -->
+    <color name="my_sunset_accent">#B24022</color>
+    <color name="my_sunset_accent_dark">#8C3018</color>
+    <color name="my_sunset_secondary">#77574B</color>
+    <color name="my_sunset_background">#FFF8F5</color>
+    <color name="my_sunset_scrim">#66FFF8F5</color>
+    <color name="my_sunset_surface">#FAEEE9</color>
+    <color name="my_sunset_card">#F2E2DB</color>
+    <color name="my_sunset_field">#F2E2DB</color>
+    <color name="my_sunset_nav">#FBF0EB</color>
+
+    <!-- Lavender (Violet) -->
+    <color name="my_lavender_accent">#674FA3</color>
+    <color name="my_lavender_accent_dark">#4F3B82</color>
+    <color name="my_lavender_secondary">#625B71</color>
+    <color name="my_lavender_background">#FAF7FF</color>
+    <color name="my_lavender_scrim">#66FAF7FF</color>
+    <color name="my_lavender_surface">#F1ECFA</color>
+    <color name="my_lavender_card">#E7E0F4</color>
+    <color name="my_lavender_field">#E7E0F4</color>
+    <color name="my_lavender_nav">#F3EEFB</color>
+
+    <!-- Rose (Berry / Sakura) -->
+    <color name="my_rose_accent">#A6355F</color>
+    <color name="my_rose_accent_dark">#812548</color>
+    <color name="my_rose_secondary">#745660</color>
+    <color name="my_rose_background">#FFF7F9</color>
+    <color name="my_rose_scrim">#66FFF7F9</color>
+    <color name="my_rose_surface">#F9ECF0</color>
+    <color name="my_rose_card">#F1DFE5</color>
+    <color name="my_rose_field">#F1DFE5</color>
+    <color name="my_rose_nav">#FAEEF2</color>
+
+    <!-- Shared semi-transparent scrims for API 31 Dynamic (fallback if alpha isn't separate). -->
+    <color name="my_dynamic_scrim">#66FFFFFF</color>
+</resources>

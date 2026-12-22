@@ -148,12 +148,32 @@ public final class SettingsPages {
         return new Page(context.getString(R.string.header_settings), rows);
     }
 
-    /** "Dark theme · English" style: the two settings people come to General for. */
+    /** "Dark theme · Ocean" style: shows the active side and optional Material You palette. */
     private static CharSequence generalSummary(Context context) {
         int theme = ThemeMode.get();
         String themeLabel = context.getString(theme == ThemeMode.LIGHT ? R.string.mobile_settings_theme_light_short
                 : theme == ThemeMode.DARK ? R.string.mobile_settings_theme_dark_short : R.string.mobile_settings_theme_system_short);
-        return context.getString(R.string.mobile_settings_general_summary_value, themeLabel);
+        String base = context.getString(R.string.mobile_settings_general_summary_value, themeLabel);
+        int palette = ThemeMode.getPalette();
+        if (palette == ThemeMode.PALETTE_DYNAMIC && ThemeMode.isDynamicColorSupported()) {
+            return base + " · " + context.getString(R.string.mobile_palette_dynamic_short);
+        }
+        if (palette == ThemeMode.PALETTE_OCEAN) {
+            return base + " · " + context.getString(R.string.mobile_palette_ocean);
+        }
+        if (palette == ThemeMode.PALETTE_FOREST) {
+            return base + " · " + context.getString(R.string.mobile_palette_forest);
+        }
+        if (palette == ThemeMode.PALETTE_SUNSET) {
+            return base + " · " + context.getString(R.string.mobile_palette_sunset);
+        }
+        if (palette == ThemeMode.PALETTE_LAVENDER) {
+            return base + " · " + context.getString(R.string.mobile_palette_lavender);
+        }
+        if (palette == ThemeMode.PALETTE_ROSE) {
+            return base + " · " + context.getString(R.string.mobile_palette_rose);
+        }
+        return base;
     }
 
     private static String versionLine(Context context) {

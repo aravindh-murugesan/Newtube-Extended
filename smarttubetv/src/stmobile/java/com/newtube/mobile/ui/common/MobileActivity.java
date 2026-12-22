@@ -110,7 +110,8 @@ public abstract class MobileActivity extends MotherActivity {
         }
         com.liskovsoft.smartyoutubetv2.common.misc.NetPath.log("theme screen=" + getClass().getSimpleName()
                 + " night=" + (night == Configuration.UI_MODE_NIGHT_YES ? "y" : "n")
-                + " black=" + ((desired & ThemeMode.LOOK_PURE_BLACK) != 0 ? "y" : "n"));
+                + " black=" + ((desired & ThemeMode.LOOK_PURE_BLACK) != 0 ? "y" : "n")
+                + " palette=" + ThemeMode.paletteName(ThemeMode.paletteOf(desired)));
         if (onThemeChanged(night)) {
             mThemedLook = desired;
         }

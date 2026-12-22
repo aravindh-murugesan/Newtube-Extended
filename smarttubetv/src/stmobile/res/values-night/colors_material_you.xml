@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NEWTUBE(material-you): curated Material 3 tonal DARK palettes (light in values/). -->
+
+    <!-- Ocean (Blue) -->
+    <color name="my_ocean_accent">#8AB4F8</color>
+    <color name="my_ocean_accent_dark">#669DF6</color>
+    <color name="my_ocean_secondary">#B8C7E0</color>
+    <color name="my_ocean_background">#0E141C</color>
+    <color name="my_ocean_scrim">#660E141C</color>
+    <color name="my_ocean_surface">#18202B</color>
+    <color name="my_ocean_card">#1E2836</color>
+    <color name="my_ocean_field">#1A2330</color>
+    <color name="my_ocean_nav">#111821</color>
+
+    <!-- Forest (Green) -->
+    <color name="my_forest_accent">#81C995</color>
+    <color name="my_forest_accent_dark">#5BB974</color>
+    <color name="my_forest_secondary">#B3CCB9</color>
+    <color name="my_forest_background">#0F1511</color>
+    <color name="my_forest_scrim">#660F1511</color>
+    <color name="my_forest_surface">#18211B</color>
+    <color name="my_forest_card">#1E2A22</color>
+    <color name="my_forest_field">#1A241D</color>
+    <color name="my_forest_nav">#121914</color>
+
+    <!-- Sunset (Warm Coral / Terracotta) -->
+    <color name="my_sunset_accent">#FFB59D</color>
+    <color name="my_sunset_accent_dark">#FF9673</color>
+    <color name="my_sunset_secondary">#E5BFB2</color>
+    <color name="my_sunset_background">#181210</color>
+    <color name="my_sunset_scrim">#66181210</color>
+    <color name="my_sunset_surface">#241B18</color>
+    <color name="my_sunset_card">#2C211E</color>
+    <color name="my_sunset_field">#261D1A</color>
+    <color name="my_sunset_nav">#1C1512</color>
+
+    <!-- Lavender (Violet) -->
+    <color name="my_lavender_accent">#CFBCFF</color>
+    <color name="my_lavender_accent_dark">#B69DF8</color>
+    <color name="my_lavender_secondary">#CCC2DC</color>
+    <color name="my_lavender_background">#141218</color>
+    <color name="my_lavender_scrim">#66141218</color>
+    <color name="my_lavender_surface">#1F1B26</color>
+    <color name="my_lavender_card">#272230</color>
+    <color name="my_lavender_field">#211D29</color>
+    <color name="my_lavender_nav">#17141C</color>
+
+    <!-- Rose (Berry / Sakura) -->
+    <color name="my_rose_accent">#FFB0C8</color>
+    <color name="my_rose_accent_dark">#FF8BAE</color>
+    <color name="my_rose_secondary">#E2BDC8</color>
+    <color name="my_rose_background">#171114</color>
+    <color name="my_rose_scrim">#66171114</color>
+    <color name="my_rose_surface">#231A1F</color>
+    <color name="my_rose_card">#2C2026</color>
+    <color name="my_rose_field">#261C21</color>
+    <color name="my_rose_nav">#1B1417</color>
+
+    <color name="my_dynamic_scrim">#66000000</color>
+</resources>

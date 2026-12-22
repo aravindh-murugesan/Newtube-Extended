@@ -65,6 +65,24 @@ final class AppPages {
                 ThemeMode::isPureBlack, on -> ThemeMode.setPureBlack(context, on))
                 .enabledWhen(() -> ThemeMode.get() != ThemeMode.LIGHT));
 
+        // NEWTUBE(material-you): Dynamic wallpaper colors on Android 12+ and curated palettes everywhere.
+        SettingsRow.Choice<Integer> palette = SettingsRow.choice(context.getString(R.string.mobile_settings_color_theme));
+        palette.option(context.getString(R.string.mobile_palette_default),
+                context.getString(R.string.mobile_palette_default_desc), ThemeMode.PALETTE_DEFAULT);
+        if (ThemeMode.isDynamicColorSupported()) {
+            palette.option(context.getString(R.string.mobile_palette_dynamic),
+                    context.getString(R.string.mobile_palette_dynamic_desc), ThemeMode.PALETTE_DYNAMIC);
+        }
+        palette.option(context.getString(R.string.mobile_palette_ocean), ThemeMode.PALETTE_OCEAN);
+        palette.option(context.getString(R.string.mobile_palette_forest), ThemeMode.PALETTE_FOREST);
+        palette.option(context.getString(R.string.mobile_palette_sunset), ThemeMode.PALETTE_SUNSET);
+        palette.option(context.getString(R.string.mobile_palette_lavender), ThemeMode.PALETTE_LAVENDER);
+        palette.option(context.getString(R.string.mobile_palette_rose), ThemeMode.PALETTE_ROSE);
+        rows.add(palette.bind(
+                () -> ThemeMode.isDynamicColorSupported() || ThemeMode.getPalette() != ThemeMode.PALETTE_DYNAMIC
+                        ? ThemeMode.getPalette() : ThemeMode.PALETTE_DEFAULT,
+                id -> ThemeMode.setPalette(context, id)));
+
         LanguageSettingsPresenter language = LanguageSettingsPresenter.instance(context);
         rows.add(SettingsRow.fromRadio(language.createLanguageCategory(),
                 context.getString(R.string.mobile_settings_language)).needsRestart());

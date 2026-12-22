@@ -6,6 +6,8 @@
          screen's theme) reaches every screen, sheet and dialog without a colour hack per view.
          Theme.NewTube sets each one to its light/dark @color token. -->
     <attr name="newtubePureBlack" format="boolean" />
+    <!-- NEWTUBE(material-you): active ThemeMode palette id (0 = Classic, 1 = Dynamic, 2+ = presets). -->
+    <attr name="newtubePalette" format="integer" />
     <!-- The page: window, top bars, bottom nav, lists, the watch page, settings, search. -->
     <attr name="newtubeColorBackground" format="color" />
     <attr name="newtubeColorNavigationBar" format="color" />

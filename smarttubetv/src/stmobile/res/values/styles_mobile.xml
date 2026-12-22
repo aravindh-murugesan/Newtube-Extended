@@ -38,6 +38,7 @@
         <!-- NEWTUBE(theme): the page colours (attrs_mobile.xml). ThemeOverlay.NewTube.PureBlack
              replaces them on the dark side; everything below reads them through the attributes. -->
         <item name="newtubePureBlack">false</item>
+        <item name="newtubePalette">0</item>
         <item name="newtubeColorBackground">@color/mobile_color_background</item>
         <item name="newtubeColorNavigationBar">@color/mobile_color_navigation_bar</item>
         <item name="newtubeColorBackgroundScrim">@color/mobile_color_background_scrim</item>

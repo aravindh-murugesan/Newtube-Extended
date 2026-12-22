@@ -83,6 +83,32 @@ public abstract class MobileActivity extends MotherActivity {
         super.onDestroy();
     }
 
+    private static final long INTERNAL_LAUNCH_WINDOW_MS = 900L;
+    private static long sLastInternalLaunchMs;
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void startActivityForResult(android.content.Intent intent, int requestCode, Bundle options) {
+        if (intent != null && isInternalIntent(intent)) {
+            sLastInternalLaunchMs = android.os.SystemClock.uptimeMillis();
+        }
+        super.startActivityForResult(intent, requestCode, options);
+    }
+
+    private boolean isInternalIntent(android.content.Intent intent) {
+        String myPkg = getPackageName();
+        if (intent.getComponent() != null && myPkg.equals(intent.getComponent().getPackageName())) {
+            return true;
+        }
+        return myPkg.equals(intent.getPackage());
+    }
+
+    /** True briefly after launching another screen inside this app (suppresses leave-to-PiP). */
+    public static boolean wasInternalLaunchRecent() {
+        long at = sLastInternalLaunchMs;
+        return at != 0L && (android.os.SystemClock.uptimeMillis() - at) < INTERNAL_LAUNCH_WINDOW_MS;
+    }
+
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);

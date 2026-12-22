@@ -2133,6 +2133,12 @@ public class MobileBrowseActivity extends MobileActivity
     }
 
     @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        MiniPlayerBridge.enterSystemPipOnLeave(this);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
 

@@ -102,4 +102,38 @@ public class MiniPlayerPrefsTest {
         assertFalse(MiniPlayerPrefs.shouldShowPipSeekActions(MiniPlayerPrefs.STYLE_CONTROLS, 2));
         assertFalse(MiniPlayerPrefs.shouldShowPipSeekActions(MiniPlayerPrefs.STYLE_BAR, 1));
     }
+
+    @Test
+    public void shouldRevealCloseOption_requiresMeaningfulPullOrFling() {
+        assertFalse(MiniPlayerPrefs.shouldRevealCloseOption(0f, 0f));
+        assertFalse(MiniPlayerPrefs.shouldRevealCloseOption(12f, 500f));
+        assertFalse(MiniPlayerPrefs.shouldRevealCloseOption(28f, 100f));
+        assertTrue(MiniPlayerPrefs.shouldRevealCloseOption(MiniPlayerPrefs.SWIPE_DOWN_REVEAL_DP, 0f));
+        assertTrue(MiniPlayerPrefs.shouldRevealCloseOption(65f, -50f));
+        assertTrue(MiniPlayerPrefs.shouldRevealCloseOption(20f, MiniPlayerPrefs.SWIPE_DOWN_FLING_DP_PER_SEC));
+    }
+
+    @Test
+    public void shouldEnterPipFromMiniOnLeave_checksAllGuards() {
+        assertTrue(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, true, false, true, false, false, false, true, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                false, true, false, true, false, false, false, true, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, false, false, true, false, false, false, true, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, true, true, true, false, false, false, true, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, true, false, false, false, false, false, true, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, true, false, true, true, false, false, true, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, true, false, true, false, true, false, true, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, true, false, true, false, false, true, true, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, true, false, true, false, false, false, false, true));
+        assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true, true, false, true, false, false, false, true, false));
+    }
 }

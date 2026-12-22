@@ -80,10 +80,19 @@ public final class MiniPlayerStyleHelper {
     private final ImageButton mBarPlayPause;
     private final ImageButton mBarSeekForward;
     private final ProgressBar mProgress;
+    @Nullable
+    private final View mCloseConfirm;
+    @Nullable
+    private final View mCloseConfirmYes;
+    @Nullable
+    private final View mCloseConfirmNo;
     private final int mTopOffsetPx;
     private final int mBottomOffsetPx;
     private final int mBottomNavViewId;
     private final Callbacks mCallbacks;
+    private final Handler mUiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mAutoHideCloseConfirm = () -> hideCloseConfirm(true);
+    private static final long CLOSE_CONFIRM_TIMEOUT_MS = 4500L;
 
     @Nullable
     private MiniCardSwipe mSwipe;
@@ -116,6 +125,9 @@ public final class MiniPlayerStyleHelper {
         mBarPlayPause = card.findViewById(R.id.mobile_mini_bar_play_pause);
         mBarSeekForward = card.findViewById(R.id.mobile_mini_bar_seek_forward);
         mProgress = card.findViewById(R.id.mobile_mini_progress);
+        mCloseConfirm = card.findViewById(R.id.mobile_mini_close_confirm);
+        mCloseConfirmYes = card.findViewById(R.id.mobile_mini_close_confirm_yes);
+        mCloseConfirmNo = card.findViewById(R.id.mobile_mini_close_confirm_no);
 
         wireButtons();
     }
@@ -130,7 +142,10 @@ public final class MiniPlayerStyleHelper {
         };
         View.OnClickListener seekBack = v -> seekBy(MiniPlayerBridge.getPlayer(), -MiniPlayerPrefs.SEEK_STEP_MS);
         View.OnClickListener seekForward = v -> seekBy(MiniPlayerBridge.getPlayer(), MiniPlayerPrefs.SEEK_STEP_MS);
-        View.OnClickListener close = v -> mCallbacks.onClose();
+        View.OnClickListener close = v -> {
+            hideCloseConfirm(false);
+            mCallbacks.onClose();
+        };
 
         mPlayPause.setOnClickListener(playPause);
         mBarPlayPause.setOnClickListener(playPause);
@@ -140,9 +155,50 @@ public final class MiniPlayerStyleHelper {
         mBarSeekForward.setOnClickListener(seekForward);
         mClose.setOnClickListener(close);
         mBarClose.setOnClickListener(close);
+
+        if (mCloseConfirm != null) {
+            mCloseConfirm.setOnClickListener(v -> hideCloseConfirm(true));
+        }
+        if (mCloseConfirmYes != null) {
+            mCloseConfirmYes.setOnClickListener(close);
+        }
+        if (mCloseConfirmNo != null) {
+            mCloseConfirmNo.setOnClickListener(v -> hideCloseConfirm(true));
+        }
     }
 
-    /** Wire sideways swipe-to-dismiss alongside long-press move and 2-finger pinch resize. */
+    void showCloseConfirm() {
+        if (mCloseConfirm == null) {
+            return;
+        }
+        mUiHandler.removeCallbacks(mAutoHideCloseConfirm);
+        mCloseConfirm.animate().cancel();
+        if (mCloseConfirm.getVisibility() != View.VISIBLE) {
+            mCloseConfirm.setAlpha(0f);
+            mCloseConfirm.setVisibility(View.VISIBLE);
+        }
+        mCloseConfirm.animate().alpha(1f).setDuration(140L).setInterpolator(Motion.STANDARD).start();
+        mUiHandler.postDelayed(mAutoHideCloseConfirm, CLOSE_CONFIRM_TIMEOUT_MS);
+    }
+
+    void hideCloseConfirm(boolean animate) {
+        if (mCloseConfirm == null) {
+            return;
+        }
+        mUiHandler.removeCallbacks(mAutoHideCloseConfirm);
+        mCloseConfirm.animate().cancel();
+        if (!animate) {
+            mCloseConfirm.setVisibility(View.GONE);
+            mCloseConfirm.setAlpha(0f);
+            return;
+        }
+        if (mCloseConfirm.getVisibility() == View.VISIBLE) {
+            mCloseConfirm.animate().alpha(0f).setDuration(140L).setInterpolator(Motion.STANDARD)
+                    .withEndAction(() -> mCloseConfirm.setVisibility(View.GONE)).start();
+        }
+    }
+
+    /** Wire sideways swipe-to-dismiss alongside swipe-down close option, long-press move, and 2-finger pinch resize. */
     @SuppressLint("ClickableViewAccessibility")
     public void attachGestures(MiniCardSwipe swipe, View... touchTargets) {
         mSwipe = swipe;
@@ -155,6 +211,7 @@ public final class MiniPlayerStyleHelper {
     }
 
     public void stopGestures() {
+        hideCloseConfirm(false);
         if (mTouchController != null) {
             mTouchController.cancelActive();
         }
@@ -491,11 +548,15 @@ public final class MiniPlayerStyleHelper {
         private float mStartTop;
         private boolean mLongPressArmed;
         private boolean mMoving;
+        private boolean mSwipingDown;
+        private boolean mCloseThresholdTicked;
         private boolean mPinching;
         private boolean mIgnoring;
         private int mPinchWidthDp;
         private float mPinchWidthDpFloat;
         private int mLastPresetTick;
+        @Nullable
+        private android.view.VelocityTracker mVelocityTracker;
         @Nullable
         private View mPressedView;
 
@@ -511,10 +572,12 @@ public final class MiniPlayerStyleHelper {
                         return false;
                     }
                     mPinching = true;
+                    mSwipingDown = false;
                     mPinchWidthDp = resolveAvailableWidthDp(MiniPlayerPrefs.getWidthDp(context));
                     mPinchWidthDpFloat = mPinchWidthDp;
                     mLastPresetTick = MiniPlayerPrefs.sizePresetFor(mPinchWidthDp);
                     cancelLongPress();
+                    recycleVelocity();
                     if (mSwipe != null) {
                         mSwipe.stop();
                     }
@@ -558,7 +621,7 @@ public final class MiniPlayerStyleHelper {
         }
 
         private void onLongPressFired() {
-            if (!mLongPressArmed || mPinching || !mCallbacks.canInteract()) {
+            if (!mLongPressArmed || mPinching || mSwipingDown || !mCallbacks.canInteract()) {
                 return;
             }
             mLongPressArmed = false;
@@ -588,9 +651,58 @@ public final class MiniPlayerStyleHelper {
             mHandler.removeCallbacks(mLongPressRunnable);
         }
 
+        private void trackVelocity(MotionEvent event) {
+            if (mVelocityTracker == null) {
+                return;
+            }
+            MotionEvent raw = MotionEvent.obtain(event);
+            raw.setLocation(event.getRawX(), event.getRawY());
+            mVelocityTracker.addMovement(raw);
+            raw.recycle();
+        }
+
+        private void recycleVelocity() {
+            if (mVelocityTracker != null) {
+                mVelocityTracker.recycle();
+                mVelocityTracker = null;
+            }
+        }
+
+        private void finishSwipeDown(float dy, boolean cancelled) {
+            float velocityY = 0f;
+            if (!cancelled && mVelocityTracker != null) {
+                mVelocityTracker.computeCurrentVelocity(1000);
+                velocityY = mVelocityTracker.getYVelocity();
+            }
+            recycleVelocity();
+            float density = mCard.getResources().getDisplayMetrics().density;
+            boolean reveal = !cancelled
+                    && MiniPlayerPrefs.shouldRevealCloseOption(dy / density, velocityY / density);
+            mCard.animate().cancel();
+            mCard.animate()
+                    .translationY(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(SNAP_SETTLE_MS)
+                    .setInterpolator(Motion.STANDARD)
+                    .start();
+            if (reveal) {
+                if (!mCloseThresholdTicked) {
+                    Haptics.tick(mCard);
+                }
+                showCloseConfirm();
+            } else {
+                hideCloseConfirm(true);
+            }
+            mCloseThresholdTicked = false;
+        }
+
         void cancelActive() {
             cancelLongPress();
+            recycleVelocity();
             mMoving = false;
+            mSwipingDown = false;
+            mCloseThresholdTicked = false;
             mPinching = false;
             mIgnoring = false;
             mPressedView = null;
@@ -611,8 +723,13 @@ public final class MiniPlayerStyleHelper {
                     mDownRawY = event.getRawY();
                     mPressedView = view;
                     mMoving = false;
+                    mSwipingDown = false;
+                    mCloseThresholdTicked = false;
                     mPinching = false;
                     mIgnoring = false;
+                    recycleVelocity();
+                    mVelocityTracker = android.view.VelocityTracker.obtain();
+                    trackVelocity(event);
                     mLongPressArmed = mCallbacks.canInteract();
                     if (mLongPressArmed) {
                         mHandler.removeCallbacks(mLongPressRunnable);
@@ -625,6 +742,10 @@ public final class MiniPlayerStyleHelper {
 
                 case MotionEvent.ACTION_POINTER_DOWN:
                     cancelLongPress();
+                    if (mSwipingDown) {
+                        mSwipingDown = false;
+                        finishSwipeDown(0f, true);
+                    }
                     if (mMoving) {
                         mMoving = false;
                         handleDropToCorner(mStartLeft, mStartTop);
@@ -647,6 +768,7 @@ public final class MiniPlayerStyleHelper {
                     if (mPinching || mIgnoring) {
                         return true;
                     }
+                    trackVelocity(event);
                     float dx = event.getRawX() - mDownRawX;
                     float dy = event.getRawY() - mDownRawY;
                     if (mMoving) {
@@ -654,19 +776,69 @@ public final class MiniPlayerStyleHelper {
                         mCard.setTranslationY(dy);
                         return true;
                     }
+                    if (mSwipingDown) {
+                        float density = mCard.getResources().getDisplayMetrics().density;
+                        float maxPullPx = MiniPlayerPrefs.SWIPE_DOWN_MAX_PULL_DP * density;
+                        float revealPx = MiniPlayerPrefs.SWIPE_DOWN_REVEAL_DP * density;
+                        float resisted = Math.max(0f, Math.min(maxPullPx, dy * 0.55f));
+                        float progress = Math.min(1f, Math.max(0f, dy / revealPx));
+                        mCard.setTranslationY(resisted);
+                        mCard.setScaleX(1f - 0.04f * progress);
+                        mCard.setScaleY(1f - 0.04f * progress);
+                        if (mCloseConfirm != null) {
+                            if (dy > mTouchSlop) {
+                                mCloseConfirm.setVisibility(View.VISIBLE);
+                                mCloseConfirm.setAlpha(Math.min(0.95f, progress));
+                            } else {
+                                mCloseConfirm.setAlpha(0f);
+                            }
+                        }
+                        if (!mCloseThresholdTicked && dy >= revealPx) {
+                            mCloseThresholdTicked = true;
+                            Haptics.tick(mCard);
+                        }
+                        return true;
+                    }
                     if (mLongPressArmed && (Math.abs(dx) > mTouchSlop || Math.abs(dy) > mTouchSlop)) {
                         cancelLongPress();
+                    }
+                    if (mCallbacks.canInteract() && dy > mTouchSlop && dy > Math.abs(dx) * 1.3f) {
+                        mSwipingDown = true;
+                        cancelLongPress();
+                        if (mSwipe != null) {
+                            mSwipe.stop();
+                        }
+                        MotionEvent cancel = MotionEvent.obtain(event);
+                        cancel.setAction(MotionEvent.ACTION_CANCEL);
+                        view.onTouchEvent(cancel);
+                        cancel.recycle();
+                        ViewParent parent = mCard.getParent();
+                        if (parent != null) {
+                            parent.requestDisallowInterceptTouchEvent(true);
+                        }
+                        mCard.animate().cancel();
+                        return true;
                     }
                     return mSwipe != null && mSwipe.onTouch(view, event);
 
                 case MotionEvent.ACTION_UP:
                     cancelLongPress();
                     if (mPinching || mIgnoring) {
+                        recycleVelocity();
                         mPinching = false;
                         mIgnoring = false;
                         mPressedView = null;
                         return true;
                     }
+                    if (mSwipingDown) {
+                        trackVelocity(event);
+                        float dyUp = event.getRawY() - mDownRawY;
+                        mSwipingDown = false;
+                        mPressedView = null;
+                        finishSwipeDown(dyUp, false);
+                        return true;
+                    }
+                    recycleVelocity();
                     if (mMoving) {
                         mMoving = false;
                         mPressedView = null;
@@ -679,11 +851,19 @@ public final class MiniPlayerStyleHelper {
                 case MotionEvent.ACTION_CANCEL:
                     cancelLongPress();
                     if (mPinching || mIgnoring) {
+                        recycleVelocity();
                         mPinching = false;
                         mIgnoring = false;
                         mPressedView = null;
                         return true;
                     }
+                    if (mSwipingDown) {
+                        mSwipingDown = false;
+                        mPressedView = null;
+                        finishSwipeDown(0f, true);
+                        return true;
+                    }
+                    recycleVelocity();
                     if (mMoving) {
                         mMoving = false;
                         mPressedView = null;
@@ -694,7 +874,8 @@ public final class MiniPlayerStyleHelper {
                     return mSwipe != null && mSwipe.onTouch(view, event);
 
                 default:
-                    return mMoving || mPinching || mIgnoring || (mSwipe != null && mSwipe.onTouch(view, event));
+                    return mMoving || mSwipingDown || mPinching || mIgnoring
+                            || (mSwipe != null && mSwipe.onTouch(view, event));
             }
         }
     }

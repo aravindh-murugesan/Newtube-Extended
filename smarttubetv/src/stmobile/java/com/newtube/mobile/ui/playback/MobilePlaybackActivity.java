@@ -222,6 +222,16 @@ public class MobilePlaybackActivity extends MobileActivity
     private ImageButton mMoreButton;
     private ImageButton mPrevButton;
     private ImageButton mNextButton;
+    @Nullable private ImageButton mSeekBackButton;
+    @Nullable private ImageButton mSeekForwardButton;
+    @Nullable private TextView mSpeedChip;
+    @Nullable private ImageButton mLockButton;
+    @Nullable private View mLockOverlay;
+    @Nullable private View mUnlockPill;
+    private boolean mControlsLocked;
+    private boolean mEnterPipFromMiniPending;
+    private final Runnable mHideUnlockPillRunnable = this::hideUnlockPill;
+    private static final long UNLOCK_PILL_TIMEOUT_MS = 2600L;
     private ViewGroup mDebugViewGroup;
 
     // Casting (Route B scaffolding): cast button + the "Playing on TV" remote panel. The panel is
@@ -596,6 +606,12 @@ public class MobilePlaybackActivity extends MobileActivity
         if (PlayerTransitionBridge.hasPending()) {
             overridePendingTransition(0, 0);
         }
+        if (MiniPlayerBridge.isActionPipFromMini(intent)) {
+            mEnterPipFromMiniPending = true;
+            mSuppressAutoPip = false;
+            logPip("enter-pip-from-mini intent");
+            return;
+        }
         // NEWTUBE(link-while-playing): see mRoutedInWhileLeaving.
         if (routedInWhileLeaving(mIsResumed, mIsInPip, SystemPipBridge.isRestoreIntent(intent))) {
             mRoutedInWhileLeaving = true;
@@ -716,6 +732,12 @@ public class MobilePlaybackActivity extends MobileActivity
         mMoreButton = findViewById(R.id.mobile_player_more);
         mPrevButton = findViewById(R.id.mobile_player_previous);
         mNextButton = findViewById(R.id.mobile_player_next);
+        mSeekBackButton = findViewById(R.id.mobile_player_seek_back);
+        mSeekForwardButton = findViewById(R.id.mobile_player_seek_forward);
+        mSpeedChip = findViewById(R.id.mobile_player_speed_chip);
+        mLockButton = findViewById(R.id.mobile_player_lock);
+        mLockOverlay = findViewById(R.id.mobile_player_lock_overlay);
+        mUnlockPill = findViewById(R.id.mobile_player_unlock_pill);
         mDebugViewGroup = findViewById(R.id.mobile_player_debug);
 
         // Watch page content column.
@@ -939,6 +961,42 @@ public class MobilePlaybackActivity extends MobileActivity
                 }
                 armAutoHide();
             });
+        }
+        if (mSeekBackButton != null) {
+            mSeekBackButton.setOnClickListener(v -> {
+                MiniPlayerStyleHelper.seekBy(mPlayer, -MiniPlayerPrefs.SEEK_STEP_MS);
+                Haptics.tick(v);
+                armAutoHide();
+            });
+        }
+        if (mSeekForwardButton != null) {
+            mSeekForwardButton.setOnClickListener(v -> {
+                MiniPlayerStyleHelper.seekBy(mPlayer, MiniPlayerPrefs.SEEK_STEP_MS);
+                Haptics.tick(v);
+                armAutoHide();
+            });
+        }
+        if (mSpeedChip != null) {
+            mSpeedChip.setOnClickListener(v -> {
+                showSpeedSheet();
+                armAutoHide();
+            });
+            updateSpeedChip();
+        }
+        if (mLockButton != null) {
+            mLockButton.setOnClickListener(v -> lockControls());
+        }
+        if (mLockOverlay != null) {
+            mLockOverlay.setOnClickListener(v -> {
+                if (mUnlockPill != null && mUnlockPill.getVisibility() == View.VISIBLE && mUnlockPill.getAlpha() > 0.5f) {
+                    hideUnlockPill();
+                } else {
+                    showUnlockPill();
+                }
+            });
+        }
+        if (mUnlockPill != null) {
+            mUnlockPill.setOnClickListener(v -> unlockControls());
         }
 
         // Gear menu: quality/speed/PiP plus the long tail of SmartTube player actions
@@ -1525,6 +1583,22 @@ public class MobilePlaybackActivity extends MobileActivity
             reattachVideoTexture();
         }
         MiniPlayerBridge.deactivate();
+
+        if (mTimeBar != null) {
+            mTimeBar.applyThemeColors(this);
+        }
+        updateSpeedChip();
+
+        if (mEnterPipFromMiniPending) {
+            mEnterPipFromMiniPending = false;
+            MiniPlayerBridge.foldHostCard(null);
+            mSuppressAutoPip = false;
+            enterPipMode();
+            if (mPipEnterPending) {
+                SystemPipBridge.onMenuPipEntered(false);
+            }
+            return;
+        }
 
         if (launch != null) {
             // A normal feed/search/channel tap: cover the video with the exact tapped thumbnail,
@@ -2269,7 +2343,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
         @Override
         public boolean claimDown(android.view.MotionEvent down) {
-            if (mTimeBar == null || mVideoArea == null || !mVideoArea.getMatrix().isIdentity()
+            if (mControlsLocked || mTimeBar == null || mVideoArea == null || !mVideoArea.getMatrix().isIdentity()
                     || isSecondTapOfReveal(down)) {
                 return false;
             }
@@ -2284,6 +2358,8 @@ public class MobilePlaybackActivity extends MobileActivity
             float windowY = down.getY() + mRootAt[1];
             boolean chapterActive = mControlsVisible && !mScrubChromeHidden && !mScrubbing;
             return !isOn(mFullscreenButton, windowX, windowY)
+                    && !(chapterActive && isOn(mLockButton, windowX, windowY))
+                    && !(chapterActive && isOn(mSpeedChip, windowX, windowY))
                     && !(chapterActive && isOn(mChapterButton, windowX, windowY))
                     && !isOn(mLiveChip, windowX, windowY);
         }
@@ -2581,6 +2657,7 @@ public class MobilePlaybackActivity extends MobileActivity
     private void applyPipVideoOnlyLayout() {
         cancelAutoHide();
         hideControls();
+        unlockControlsSilently();
         // NEWTUBE(hold-speed): a hold does not follow the video into PiP (no touch ends it there).
         cancelHoldSpeed();
         // NEWTUBE(seek bar): the pills beside the controls go at once, not on a fade that the
@@ -2698,6 +2775,11 @@ public class MobilePlaybackActivity extends MobileActivity
      * The user's "Play in background" choice, read fresh: the dialog that changes it is a separate
      * activity, and the resume after it closes re-pushes the auto-enter flag (onResume).
      */
+    /** Package-private hook for MiniPlayerBridge to respect the user's background playback mode. */
+    boolean allowsAutoPipOnLeave() {
+        return BackgroundModePolicy.onLeave(getBackgroundMode()) == BackgroundModePolicy.Action.PIP;
+    }
+
     private int getBackgroundMode() {
         return PlayerData.instance(this).getBackgroundMode();
     }
@@ -3573,6 +3655,9 @@ public class MobilePlaybackActivity extends MobileActivity
      */
     @Nullable
     private Boolean doubleTapSeekForward(Player player, float posX) {
+        if (mControlsLocked) {
+            return null;
+        }
         int state = player.getPlaybackState();
         if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) {
             return null;
@@ -3588,6 +3673,10 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void toggleControls() {
+        if (mControlsLocked) {
+            showUnlockPill();
+            return;
+        }
         if (mControlsVisible) {
             hideControls();
         } else {
@@ -3595,8 +3684,102 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
+    private void lockControls() {
+        if (mControlsLocked || mIsInPip) {
+            return;
+        }
+        mControlsLocked = true;
+        cancelHoldSpeed();
+        if (mSwipeLevels != null) {
+            mSwipeLevels.cancel();
+        }
+        Haptics.click(mLockButton != null ? mLockButton : mContainer);
+        hideControls();
+        if (mTimeBar != null) {
+            mTimeBar.setVisibility(View.GONE);
+        }
+        if (mLockOverlay != null) {
+            mLockOverlay.setVisibility(View.VISIBLE);
+        }
+        showUnlockPill();
+    }
+
+    private void unlockControls() {
+        if (!mControlsLocked) {
+            return;
+        }
+        Haptics.click(mUnlockPill != null ? mUnlockPill : mContainer);
+        unlockControlsSilently();
+        showControlsInternal(true);
+    }
+
+    private void unlockControlsSilently() {
+        mControlsLocked = false;
+        Utils.removeCallbacks(mHideUnlockPillRunnable);
+        if (mUnlockPill != null) {
+            mUnlockPill.animate().cancel();
+            mUnlockPill.setVisibility(View.GONE);
+            mUnlockPill.setAlpha(0f);
+        }
+        if (mLockOverlay != null) {
+            mLockOverlay.setVisibility(View.GONE);
+        }
+        if (!mIsInPip && mTimeBar != null) {
+            mTimeBar.setVisibility(View.VISIBLE);
+            updateSeekBarLine();
+        }
+    }
+
+    private void showUnlockPill() {
+        if (mUnlockPill == null || !mControlsLocked) {
+            return;
+        }
+        Utils.removeCallbacks(mHideUnlockPillRunnable);
+        mUnlockPill.animate().cancel();
+        if (mUnlockPill.getVisibility() != View.VISIBLE) {
+            mUnlockPill.setAlpha(0f);
+            mUnlockPill.setVisibility(View.VISIBLE);
+        }
+        mUnlockPill.animate().alpha(1f).setDuration(150L).setInterpolator(Motion.STANDARD).start();
+        Utils.postDelayed(mHideUnlockPillRunnable, UNLOCK_PILL_TIMEOUT_MS);
+    }
+
+    private void hideUnlockPill() {
+        if (mUnlockPill == null) {
+            return;
+        }
+        Utils.removeCallbacks(mHideUnlockPillRunnable);
+        mUnlockPill.animate().cancel();
+        mUnlockPill.animate().alpha(0f).setDuration(180L).setInterpolator(Motion.STANDARD)
+                .withEndAction(() -> mUnlockPill.setVisibility(View.GONE)).start();
+    }
+
+    private void updateSpeedChip() {
+        if (mSpeedChip == null) {
+            return;
+        }
+        float speed = mExoPlayerController != null ? mExoPlayerController.getSpeed() : 1f;
+        if (speed <= 0f) {
+            speed = 1f;
+        }
+        String label = Math.abs(speed - 1f) < 0.01f ? "1x" : speedLabel(speed);
+        mSpeedChip.setText(label);
+        boolean boosted = Math.abs(speed - 1f) >= 0.01f;
+        if (boosted && com.newtube.mobile.ui.common.ThemeMode.isExpressive()
+                && com.newtube.mobile.ui.common.ThemeMode.getPalette() != com.newtube.mobile.ui.common.ThemeMode.PALETTE_DEFAULT) {
+            mSpeedChip.setTextColor(com.newtube.mobile.ui.common.ThemeMode.color(this, R.attr.colorAccent));
+        } else {
+            mSpeedChip.setTextColor(android.graphics.Color.WHITE);
+        }
+    }
+
     private void showControlsInternal(boolean animate) {
+        if (mControlsLocked) {
+            showUnlockPill();
+            return;
+        }
         mControlsVisible = true;
+        updateSpeedChip();
         mControlsRoot.setVisibility(View.VISIBLE);
         mControlsRoot.animate().cancel();
         if (animate) {
@@ -5431,7 +5614,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     @Override
     public int onSwipeStart(int direction, float downRawX, float downRawY, float dx, float dy) {
-        if (mClosing || mIsInPip || mPipEnterPending || mScrubbing || mBackPreview
+        if (mControlsLocked || mClosing || mIsInPip || mPipEnterPending || mScrubbing || mBackPreview
                 || mFullscreenSwipe != 0 || mVideoArea == null
                 || (mExoPlayerController != null && mExoPlayerController.isHoldSpeedOn())) {
             return PlayerContainerLayout.SWIPE_NONE;
@@ -7199,7 +7382,7 @@ public class MobilePlaybackActivity extends MobileActivity
      */
     private boolean beginHoldSpeed() {
         Video video = getVideo();
-        if (mExoPlayerController == null || mPlayer == null || mIsEnded || mIsInPip || mScrubbing
+        if (mControlsLocked || mExoPlayerController == null || mPlayer == null || mIsEnded || mIsInPip || mScrubbing
                 || (mCastSessionManager != null && mCastSessionManager.isConnected())
                 || (video != null && video.isLive)
                 || !mExoPlayerController.getPlayWhenReady()
@@ -9021,6 +9204,7 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     public void setSpeed(float speed) {
         mExoPlayerController.setSpeed(speed);
+        updateSpeedChip();
     }
 
     @Override

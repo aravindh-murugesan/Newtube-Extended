@@ -150,18 +150,97 @@ public final class MiniPlayerBridge {
      * meanwhile (PlaybackPresenter re-uses it) must not be closed with it: the player calls
      * {@link #cancelClosing()} when it is handed a different video.
      */
+    public static final String ACTION_ENTER_PIP_FROM_MINI =
+            "com.newtube.mobile.action.ENTER_PIP_FROM_MINI";
+
     @Nullable
     private static Runnable sClosingAbort;
+    private static boolean sClosing;
 
     public static void setClosing(@Nullable Runnable abort) {
         sClosingAbort = abort;
+        sClosing = abort != null;
     }
 
     static void cancelClosing() {
         Runnable abort = sClosingAbort;
         sClosingAbort = null;
+        sClosing = false;
         if (abort != null) {
             abort.run();
+        }
+    }
+
+    public static boolean isActionPipFromMini(@Nullable Intent intent) {
+        return intent != null && ACTION_ENTER_PIP_FROM_MINI.equals(intent.getAction());
+    }
+
+    /** Pure decision helper for handing a docked mini-player off to system PiP on app minimize. */
+    public static boolean shouldEnterPipFromMiniOnLeave(
+            boolean sdkOk,
+            boolean miniActive,
+            boolean closing,
+            boolean pipSupported,
+            boolean hostFinishing,
+            boolean viewPending,
+            boolean recentInternalLaunch,
+            boolean playing,
+            boolean autoPipMode) {
+        return sdkOk
+                && miniActive
+                && !closing
+                && pipSupported
+                && !hostFinishing
+                && !viewPending
+                && !recentInternalLaunch
+                && playing
+                && autoPipMode;
+    }
+
+    /**
+     * When the user leaves the app while a video is actively playing in the in-app mini-player,
+     * promote the live player into system PiP so it remains visible on the phone's home screen.
+     */
+    public static boolean enterSystemPipOnLeave(@Nullable android.app.Activity host) {
+        if (host == null) {
+            return false;
+        }
+        MobilePlaybackActivity playerActivity = sActivity.get();
+        ExoPlayer player = getPlayer();
+        boolean playing = player != null
+                && player.getPlayWhenReady()
+                && player.getPlaybackState() != androidx.media3.common.Player.STATE_ENDED
+                && player.getPlaybackState() != androidx.media3.common.Player.STATE_IDLE;
+        boolean viewPending = ViewManager.instance(host).isNewViewPending();
+        boolean recentInternal = com.newtube.mobile.ui.common.MobileActivity.wasInternalLaunchRecent();
+        boolean autoPipMode = playerActivity != null && playerActivity.allowsAutoPipOnLeave();
+        boolean pipSupported = com.liskovsoft.sharedutils.helpers.Helpers.isPictureInPictureSupported(host);
+
+        boolean shouldEnter = shouldEnterPipFromMiniOnLeave(
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
+                isActive(),
+                sClosing,
+                pipSupported,
+                host.isFinishing() || host.isDestroyed(),
+                viewPending,
+                recentInternal,
+                playing,
+                autoPipMode);
+        if (!shouldEnter || playerActivity == null) {
+            return false;
+        }
+
+        Intent intent = new Intent(host, MobilePlaybackActivity.class)
+                .setAction(ACTION_ENTER_PIP_FROM_MINI)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        try {
+            host.startActivity(intent);
+            host.overridePendingTransition(0, 0);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 

@@ -28,6 +28,14 @@
     <string name="mobile_player_pip">Picture-in-picture</string>
     <string name="mobile_player_previous">Previous</string>
     <string name="mobile_player_next">Next</string>
+    <string name="mobile_player_seek_back_10">Rewind 10 seconds</string>
+    <string name="mobile_player_seek_forward_10">Forward 10 seconds</string>
+    <string name="mobile_player_lock">Lock controls</string>
+    <string name="mobile_player_unlock">Tap to unlock</string>
+    <string name="mobile_player_screen_locked">Screen locked</string>
+    <string name="mobile_player_screen_unlocked">Controls unlocked</string>
+    <string name="mobile_mini_close_option">Close</string>
+    <string name="mobile_mini_keep_option">Keep</string>
     <string name="mobile_playlist_play_all">Play all</string>
     <string name="mobile_playlist_shuffle">Shuffle</string>
     <!-- Shown after Shuffle, because it also turns the player's repeat mode to shuffle -->

@@ -165,6 +165,18 @@ public final class MiniPlayerPrefs {
         return raw;
     }
 
+    public static final float SWIPE_DOWN_REVEAL_DP = 40f;
+    public static final float SWIPE_DOWN_FLING_DP_PER_SEC = 350f;
+    public static final float SWIPE_DOWN_MAX_PULL_DP = 72f;
+
+    /** True when a downward swipe on the mini-player should reveal the Close / Keep option bar. */
+    public static boolean shouldRevealCloseOption(float dyDp, float velocityYDpPerSec) {
+        if (dyDp < 18f) {
+            return false;
+        }
+        return dyDp >= SWIPE_DOWN_REVEAL_DP || velocityYDpPerSec >= SWIPE_DOWN_FLING_DP_PER_SEC;
+    }
+
     /** Map a stored width in dp to its Settings preset, or {@link #SIZE_CUSTOM} after a pinch. */
     public static int sizePresetFor(int widthDp) {
         if (widthDp == WIDTH_SMALL_DP) {

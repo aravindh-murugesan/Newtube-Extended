@@ -206,4 +206,64 @@
         android:progressTint="?attr/newtubeColorProgress"
         tools:progress="400" />
 
+    <!-- Revealed when the user swipes down on the mini-player: offers explicit Close / Keep options. -->
+    <LinearLayout
+        android:id="@+id/mobile_mini_close_confirm"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#CC0E0E0E"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:visibility="gone"
+        tools:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/mobile_mini_close_confirm_yes"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_mobile_player_chip"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_sheet_close"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/mobile_mini_close_option"
+                android:textColor="@android:color/white"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/mobile_mini_close_confirm_no"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_mobile_player_chip"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:text="@string/mobile_mini_keep_option"
+            android:textColor="#DDFFFFFF"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+
 </FrameLayout>

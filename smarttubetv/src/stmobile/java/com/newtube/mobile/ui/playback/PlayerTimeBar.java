@@ -212,11 +212,28 @@ public class PlayerTimeBar extends View implements TimeBar {
         mDensity = getResources().getDisplayMetrics().density;
         mTouchDensity = context.getApplicationContext().getResources().getConfiguration().densityDpi / 160f;
         mTailPx = dp(TAIL_DP);
-        mPlayedPaint.setColor(PLAYED_COLOR);
-        mPlayedPaint.setShader(new LinearGradient(0f, 0f, mTailPx, 0f,
-                PLAYED_COLOR, PLAYED_TAIL_COLOR, Shader.TileMode.CLAMP));
+        applyThemeColors(context);
         setFocusable(true);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+    }
+
+    private int mPlayedColor = PLAYED_COLOR;
+    private int mPlayedTailColor = PLAYED_TAIL_COLOR;
+
+    void applyThemeColors(Context context) {
+        int nextPlayed = PLAYED_COLOR;
+        int nextTail = PLAYED_TAIL_COLOR;
+        if (com.newtube.mobile.ui.common.ThemeMode.isExpressive()
+                && com.newtube.mobile.ui.common.ThemeMode.getPalette() != com.newtube.mobile.ui.common.ThemeMode.PALETTE_DEFAULT) {
+            nextPlayed = com.newtube.mobile.ui.common.ThemeMode.color(
+                    context, com.liskovsoft.smartyoutubetv2.tv.R.attr.newtubeColorProgress);
+            nextTail = androidx.core.graphics.ColorUtils.blendARGB(nextPlayed, Color.WHITE, 0.28f);
+        }
+        mPlayedColor = nextPlayed;
+        mPlayedTailColor = nextTail;
+        mPlayedPaint.setColor(mPlayedColor);
+        mPlayedPaint.setShader(new LinearGradient(0f, 0f, mTailPx, 0f,
+                mPlayedColor, mPlayedTailColor, Shader.TileMode.CLAMP));
     }
 
     // ---------------------------------------------------------------------------------
@@ -500,7 +517,7 @@ public class PlayerTimeBar extends View implements TimeBar {
         if (radius > 0.5f && hasDuration) {
             float restRadius = dp(SCRUBBER_DP) / 2f;
             float cx = Math.max(left + restRadius, Math.min(right - restRadius, playedX));
-            mPaint.setColor(PLAYED_COLOR);
+            mPaint.setColor(mPlayedColor);
             canvas.drawCircle(cx, (top + bottom) / 2f, radius, mPaint);
         }
     }

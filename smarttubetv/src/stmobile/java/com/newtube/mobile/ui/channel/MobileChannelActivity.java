@@ -494,6 +494,12 @@ public class MobileChannelActivity extends MobileActivity
     }
 
     @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        MiniPlayerBridge.enterSystemPipOnLeave(this);
+    }
+
+    @Override
     protected void onPause() {
         // NEWTUBE(motion): a docked card stays up frozen until the player covers it.
         if (mMiniPlayer != null) {

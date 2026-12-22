@@ -2,22 +2,21 @@
 
 <img src=".github/assets/icon.png" width="112" height="112" alt="NewTube icon">
 
-# NewTube
+# Newtube Extended
 
-### Built on SmartTube. Made for your phone.
+### An extended fork of [NewTube](https://github.com/aleixrodriala/newtube) — built on SmartTube, made for your phone.
 
-**SmartTube for phones**, unofficial: a YouTube client for Android phones and tablets, built on
-[SmartTube](https://github.com/yuliskov/SmartTube) by [@yuliskov](https://github.com/yuliskov).<br>
-Sign in with a code, keep it playing in the background, save videos for offline,
-and cast to SmartTube on your TV.
+**Newtube Extended** is a community fork of [NewTube](https://github.com/aleixrodriala/newtube) by [@aleixrodriala](https://github.com/aleixrodriala)
+(itself built on [SmartTube](https://github.com/yuliskov/SmartTube) by [@yuliskov](https://github.com/yuliskov)).<br>
+Adds expressive Material You 3 theming, a floating island nav bar, YouTube-style feed views,
+customizable mini-player & PiP styles, swipe-down close confirmation, and refined player controls with touch lock.
 
-[![Latest release](https://img.shields.io/github/v/release/aleixrodriala/newtube?style=flat-square&label=release&color=1E2A78)](https://github.com/aleixrodriala/newtube/releases/latest)
+[![Upstream NewTube](https://img.shields.io/badge/upstream-NewTube-1E2A78?style=flat-square)](https://github.com/aleixrodriala/newtube)
 [![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-1E2A78?style=flat-square)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1E2A78?style=flat-square)](LICENSE)
 [![Built on SmartTube](https://img.shields.io/badge/built_on-SmartTube-1E2A78?style=flat-square)](https://github.com/yuliskov/SmartTube)
-[![Discord](https://img.shields.io/badge/Discord-join-1E2A78?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/xu3v6euSHq)
 
-**[Website](https://newtube.org/) · [Download](#download) · [Features](#features) · [How sign-in works](#how-sign-in-works) · [FAQ](#faq) · [Translate](#translate) · [Credits](#built-on-smarttube)**
+**[Newtube Extended features](#whats-new-in-newtube-extended) · [Upstream features](#features) · [Download](#download) · [How sign-in works](#how-sign-in-works) · [FAQ](#faq) · [Credits](#built-on-smarttube)**
 
 <br>
 
@@ -25,12 +24,39 @@ and cast to SmartTube on your TV.
 
 </div>
 
+> [!IMPORTANT]
+> **This repository is a fork (`aravindh-murugesan/Newtube-Extended`).**
+> For the original upstream project, releases, Discord, and Weblate translations, visit
+> **[aleixrodriala/newtube](https://github.com/aleixrodriala/newtube)**.
+
 > [!NOTE]
 > **NewTube is SmartTube's work underneath.** The engine that talks to YouTube, the account
 > sign-in and the SponsorBlock, DeArrow and Return YouTube Dislike integrations all come from
 > [SmartTube](https://github.com/yuliskov/SmartTube). NewTube adds a touch interface, its own
 > player and offline saving. It is an independent project, not endorsed by SmartTube's developer.
 > NewTube takes no donations: if you find it useful, [support SmartTube](https://github.com/yuliskov/SmartTube#donation).
+
+## What's New in Newtube Extended
+
+Everything below is added on top of upstream NewTube (all optional, with Classic defaults kept intact):
+
+- **Expressive Material You 3 Theming** *(Settings → General → Color theme)*
+  - **13 themes:** `Classic`, `Material You (wallpaper)` (Android 12+), 10 curated tonal light/dark palettes (`Ocean`, `Forest`, `Sunset`, `Lavender`, `Rose`, `Amber`, `Teal`, `Crimson`, `Nord`, `Monochrome`), and **`Custom color`** with 12 preset swatches and a live validated `#RRGGBB` / `#RGB` hex picker.
+  - **Expressive accents toggle** promotes your theme accent across primary buttons (*Subscribe*, *Play all*), secondary *Shuffle* button, watch action pills, progress bars, floating island active pill & outline, and the Browse wordmark.
+  - Works seamlessly with **Pure black** AMOLED mode (`#000000` background / `#121212` surfaces while keeping theme accents).
+- **Floating Island Navigation Bar** *(Settings → General → Navigation bar)*
+  - Choose between the `Standard bar` and a rounded **`Floating island`** pill bar with an expressive active indicator and subtle outline.
+- **YouTube-Style Home & List Views** *(Settings → Tabs and feeds → Feed and list view)*
+  - Switch between `NewTube cards`, **`YouTube Home`** (edge-to-edge full-width thumbnails, top-aligned avatars, 2-line meta), and **`YouTube compact list`** (horizontal left-thumbnail rows) across Home, feeds, search, and channel pages.
+- **Configurable Mini-Player & System PiP** *(Settings → Playback → Mini-player)*
+  - 3 styles: `Compact card`, **`Card with seek controls`**, and **`Docked bar`** (with title, channel, and `±10s` seek controls).
+  - System PiP includes **`−10s` / `+10s` seek actions** (when a seek-enabled style is chosen) and Android 13+ title/subtitle metadata.
+  - **Long-press & drag** to snap to any corner (or top/bottom for the bar) and **2-finger pinch-to-resize** floating cards.
+  - **Stay in PiP on minimize:** pressing Home while a video plays in the in-app mini-player promotes it into system PiP so it stays visible on your home screen.
+  - **Swipe down to close:** pulling down on the mini-player reveals an explicit **Close / Keep** option bar to prevent accidental dismissals.
+- **Refined Player Controls & Touch Lock**
+  - Added **`−10s` / `+10s`** transport controls flanking a frosted glass Play/Pause button, a live **Speed** quick chip (`1x`, `1.25x`, etc.), and expressive M3 accent tinting on the seek bar.
+  - **Lock controls** button turns on a full touch-lock overlay (*Screen locked · Tap to unlock*) that blocks accidental taps, double-taps, hold-2x, swipes, and scrubbing.
 
 ## Features
 

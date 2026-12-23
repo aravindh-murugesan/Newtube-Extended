@@ -164,19 +164,98 @@ final class AppPages {
         hexInput.setLayoutParams(inputLp);
 
         int[] selectedColor = {ThemeMode.getCustomAccent()};
+        boolean darkPreview = !ThemeMode.isLight(context);
+        boolean pureBlackPreview = ThemeMode.isPureBlack() && darkPreview;
+        boolean expressivePreview = ThemeMode.isExpressive();
+
+        android.widget.LinearLayout previewCard = new android.widget.LinearLayout(context);
+        previewCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int cardPad = Math.round(12 * density);
+        previewCard.setPadding(cardPad, cardPad, cardPad, cardPad);
+        android.widget.LinearLayout.LayoutParams cardLp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.topMargin = Math.round(12 * density);
+        previewCard.setLayoutParams(cardLp);
+
+        android.widget.LinearLayout chipRow = new android.widget.LinearLayout(context);
+        chipRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        chipRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        android.widget.TextView primaryChip = new android.widget.TextView(context);
+        primaryChip.setText("Subscribe");
+        primaryChip.setTextSize(12f);
+        primaryChip.setPadding(Math.round(14 * density), Math.round(6 * density),
+                Math.round(14 * density), Math.round(6 * density));
+
+        android.widget.TextView tonalChip = new android.widget.TextView(context);
+        tonalChip.setText("Shuffle");
+        tonalChip.setTextSize(12f);
+        tonalChip.setPadding(Math.round(12 * density), Math.round(6 * density),
+                Math.round(12 * density), Math.round(6 * density));
+        android.widget.LinearLayout.LayoutParams tonalLp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        tonalLp.setMarginStart(Math.round(8 * density));
+        tonalChip.setLayoutParams(tonalLp);
+
+        chipRow.addView(primaryChip);
+        chipRow.addView(tonalChip);
+        previewCard.addView(chipRow);
+
+        android.view.View progressBarPreview = new android.view.View(context);
+        android.widget.LinearLayout.LayoutParams barLp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, Math.round(4 * density));
+        barLp.topMargin = Math.round(10 * density);
+        progressBarPreview.setLayoutParams(barLp);
+        previewCard.addView(progressBarPreview);
+
         Runnable updatePreview = () -> {
+            int seed = selectedColor[0];
             android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
             circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            circle.setColor(selectedColor[0]);
+            circle.setColor(seed);
             circle.setStroke(Math.max(1, Math.round(density)),
                     androidx.core.content.ContextCompat.getColor(context, R.color.mobile_color_divider));
             previewDot.setBackground(circle);
+
+            android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+            cardBg.setCornerRadius(14 * density);
+            cardBg.setColor(ThemeMode.customTonalColor(R.attr.newtubeColorSurface, seed,
+                    darkPreview, pureBlackPreview, expressivePreview));
+            cardBg.setStroke(Math.max(1, Math.round(density)),
+                    ThemeMode.customTonalColor(R.attr.newtubeColorOutline, seed,
+                            darkPreview, pureBlackPreview, expressivePreview));
+            previewCard.setBackground(cardBg);
+
+            android.graphics.drawable.GradientDrawable pBtnBg = new android.graphics.drawable.GradientDrawable();
+            pBtnBg.setCornerRadius(100 * density);
+            pBtnBg.setColor(ThemeMode.customTonalColor(R.attr.newtubeColorPrimaryButton, seed,
+                    darkPreview, pureBlackPreview, expressivePreview));
+            primaryChip.setBackground(pBtnBg);
+            primaryChip.setTextColor(ThemeMode.customTonalColor(R.attr.newtubeColorOnPrimaryButton, seed,
+                    darkPreview, pureBlackPreview, expressivePreview));
+
+            android.graphics.drawable.GradientDrawable tBtnBg = new android.graphics.drawable.GradientDrawable();
+            tBtnBg.setCornerRadius(100 * density);
+            tBtnBg.setColor(ThemeMode.customTonalColor(R.attr.newtubeColorSecondaryContainer, seed,
+                    darkPreview, pureBlackPreview, expressivePreview));
+            tonalChip.setBackground(tBtnBg);
+            tonalChip.setTextColor(ThemeMode.customTonalColor(R.attr.newtubeColorOnSecondaryContainer, seed,
+                    darkPreview, pureBlackPreview, expressivePreview));
+
+            android.graphics.drawable.GradientDrawable pBar = new android.graphics.drawable.GradientDrawable();
+            pBar.setCornerRadius(100 * density);
+            pBar.setColor(ThemeMode.customTonalColor(R.attr.newtubeColorProgress, seed,
+                    darkPreview, pureBlackPreview, expressivePreview));
+            progressBarPreview.setBackground(pBar);
         };
         updatePreview.run();
 
         previewRow.addView(previewDot);
         previewRow.addView(hexInput);
         root.addView(previewRow);
+        root.addView(previewCard);
 
         android.widget.GridLayout grid = new android.widget.GridLayout(context);
         grid.setColumnCount(6);

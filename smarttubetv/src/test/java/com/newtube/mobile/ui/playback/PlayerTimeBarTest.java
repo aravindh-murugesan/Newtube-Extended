@@ -90,11 +90,21 @@ public class PlayerTimeBarTest {
     }
 
     @Test
-    public void aTapSeeksNothing() {
+    public void aTapSeeksToTappedPosition() {
         assertTrue(touch(MotionEvent.ACTION_DOWN, 800));
         touch(MotionEvent.ACTION_MOVE, 805);
         assertTrue(touch(MotionEvent.ACTION_UP, 805));
-        assertTrue(mEvents.isEmpty());
+        assertEquals(Arrays.asList("start 80500", "stop 80500"), mEvents);
+
+        mEvents.clear();
+        assertTrue(touch(MotionEvent.ACTION_DOWN, 0));
+        assertTrue(touch(MotionEvent.ACTION_UP, 0));
+        assertEquals(Arrays.asList("start 0", "stop 0"), mEvents);
+
+        mEvents.clear();
+        assertTrue(touch(MotionEvent.ACTION_DOWN, 1000));
+        assertTrue(touch(MotionEvent.ACTION_UP, 1000));
+        assertEquals(Arrays.asList("start 100000", "stop 100000"), mEvents);
     }
 
     @Test
@@ -465,7 +475,7 @@ public class PlayerTimeBarTest {
     public void noSwipeScrubWhileAFingerIsOnTheBar() {
         touch(MotionEvent.ACTION_DOWN, 300);
         assertFalse(mBar.startSwipeScrub(300));
-        touch(MotionEvent.ACTION_UP, 300);
+        touch(MotionEvent.ACTION_CANCEL, 300);
         assertTrue(mEvents.isEmpty());
     }
 

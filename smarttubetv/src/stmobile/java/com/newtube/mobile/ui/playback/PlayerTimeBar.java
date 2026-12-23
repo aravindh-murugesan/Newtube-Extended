@@ -670,7 +670,12 @@ public class PlayerTimeBar extends View implements TimeBar {
                     return true;
                 }
                 if (mTouchPending) {
-                    endTouch(false); // a tap: seeks nothing, like YouTube's bar
+                    boolean wasScrubbing = mScrubbing;
+                    long tapPosition = positionAtTrackX(x);
+                    endTouch(false);
+                    if (!wasScrubbing) {
+                        performTapSeek(tapPosition);
+                    }
                     return true;
                 }
                 break;
@@ -684,6 +689,21 @@ public class PlayerTimeBar extends View implements TimeBar {
                 break;
         }
         return false;
+    }
+
+    /** NEWTUBE-EXTENDED: jumps directly to the tapped position with subtle haptic feedback. */
+    private void performTapSeek(long targetPosition) {
+        if (mDuration <= 0 || mDuration == C.TIME_UNSET) {
+            return;
+        }
+        long clamped = Math.max(0L, Math.min(mDuration, targetPosition));
+        mPosition = clamped;
+        Haptics.tick(this);
+        for (OnScrubListener listener : mListeners) {
+            listener.onScrubStart(this, clamped);
+            listener.onScrubStop(this, clamped, false);
+        }
+        invalidate();
     }
 
     /** Ends a touch or a drag without seeking (a tap, a taken touch, a hidden bar). */

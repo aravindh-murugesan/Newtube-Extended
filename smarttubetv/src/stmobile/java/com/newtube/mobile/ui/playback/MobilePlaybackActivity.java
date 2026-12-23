@@ -194,6 +194,10 @@ public class MobilePlaybackActivity extends MobileActivity
     private ImageButton mFullscreenButton;
     private TextView mPositionView;
     private TextView mDurationView;
+    @Nullable private TextView mEndingTimeView;
+    @Nullable private View mAudioOnlyBadge;
+    private boolean mUserAudioOnly;
+    @Nullable private String mSeekPreviewTitle;
     private TextView mLiveChip;
     /**
      * NEWTUBE(seek bar): YouTube's seek bar. Outside mControlsRoot: in portrait it stays on the
@@ -704,6 +708,11 @@ public class MobilePlaybackActivity extends MobileActivity
         mFullscreenButton = findViewById(R.id.mobile_player_fullscreen);
         mPositionView = findViewById(R.id.mobile_player_position);
         mDurationView = findViewById(R.id.mobile_player_duration);
+        mEndingTimeView = findViewById(R.id.mobile_player_ending_time);
+        mAudioOnlyBadge = findViewById(R.id.mobile_player_audio_only_badge);
+        if (mAudioOnlyBadge != null) {
+            mAudioOnlyBadge.setOnClickListener(v -> setUserAudioOnly(false));
+        }
         mLiveChip = findViewById(R.id.mobile_player_live);
         mLiveChip.setOnClickListener(v -> jumpToLiveEdge());
         mTimeBar = findViewById(R.id.mobile_player_time_bar);
@@ -1559,7 +1568,10 @@ public class MobilePlaybackActivity extends MobileActivity
         mRoutedInWhileLeaving = false; // NEWTUBE(link-while-playing): the routed-in open is in front
         // Re-enable the video track BEFORE any texture reattach below, so the first frame comes
         // back promptly (true background audio-only mode dropped the whole video renderer).
-        setBackgroundAudioMode(false);
+        setBackgroundAudioMode(mUserAudioOnly);
+        if (mAudioOnlyBadge != null) {
+            mAudioOnlyBadge.setVisibility(mUserAudioOnly && !mIsInPip ? View.VISIBLE : View.GONE);
+        }
         if (!mIsInPip && mExoPlayerController != null) {
             // Back from the mini card / PiP: full size again, fetch full resolution (VideoViewportCap).
             mExoPlayerController.clearSmallWindowViewport("resume");
@@ -2658,6 +2670,9 @@ public class MobilePlaybackActivity extends MobileActivity
         cancelAutoHide();
         hideControls();
         unlockControlsSilently();
+        if (mUserAudioOnly) {
+            setUserAudioOnly(false);
+        }
         // NEWTUBE(hold-speed): a hold does not follow the video into PiP (no touch ends it there).
         cancelHoldSpeed();
         // NEWTUBE(seek bar): the pills beside the controls go at once, not on a fade that the
@@ -4325,6 +4340,9 @@ public class MobilePlaybackActivity extends MobileActivity
         // Speed: the native preset sheet; the exhaustive TV dialog nests behind its "More speeds".
         addMenuRow(content, sheet, R.drawable.ic_player_speed, R.string.mobile_player_speed,
                 currentSpeedLabel(), true, this::showSpeedSheet);
+        addMenuRow(content, sheet, R.drawable.ic_player_audio_track, R.string.mobile_menu_audio_only,
+                mUserAudioOnly ? getString(R.string.mobile_menu_audio_only_on) : getString(R.string.mobile_menu_off),
+                false, () -> setUserAudioOnly(!mUserAudioOnly));
         if (Helpers.isPictureInPictureSupported(this)) {
             addMenuRow(content, sheet, R.drawable.ic_player_pip, R.string.mobile_player_pip,
                     null, false, this::enterPipFromMenu);
@@ -4334,6 +4352,18 @@ public class MobilePlaybackActivity extends MobileActivity
 
         sheet.setContentView(sheetRoot(content));
         showPlayerSheet(sheet);
+    }
+
+    private void setUserAudioOnly(boolean enabled) {
+        if (mUserAudioOnly == enabled) {
+            return;
+        }
+        mUserAudioOnly = enabled;
+        setBackgroundAudioMode(enabled);
+        if (mAudioOnlyBadge != null) {
+            mAudioOnlyBadge.setVisibility(enabled && !mIsInPip ? View.VISIBLE : View.GONE);
+        }
+        Haptics.click(mContainer != null ? mContainer : mVideoArea);
     }
 
     /** The gear sheet's "More" level: the long tail of SmartTube player actions. */
@@ -4877,6 +4907,7 @@ public class MobilePlaybackActivity extends MobileActivity
             setTextIfChanged(mDurationView, getString(R.string.mobile_player_duration, formatTime(duration)));
             updateLiveChip(position, duration);
             updateChapterButton(position);
+            updateEndingTime();
         }
 
         updatePlayPauseIcon();
@@ -7024,7 +7055,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     @Override
     public void setSeekPreviewTitle(String title) {
-        // TODO Wave N: chapter/seek-preview UI.
+        mSeekPreviewTitle = title;
     }
 
     @Override
@@ -7101,7 +7132,34 @@ public class MobilePlaybackActivity extends MobileActivity
 
     @Override
     public void updateEndingTime() {
-        // TODO Wave N: "ends at HH:mm" label (no surface for it yet).
+        if (mEndingTimeView == null) {
+            return;
+        }
+        Video video = getVideo();
+        if (mPlayer == null || mIsEnded || (video != null && video.isLive)) {
+            mEndingTimeView.setVisibility(View.GONE);
+            return;
+        }
+        long duration = mPlayer.getDuration();
+        long position = mPlayer.getCurrentPosition();
+        float speed = mExoPlayerController != null ? mExoPlayerController.getSpeed() : 1f;
+        if (speed <= 0f) {
+            speed = 1f;
+        }
+        boolean is24Hour = com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData.instance(this)
+                .is24HourLocaleEnabled()
+                || android.text.format.DateFormat.is24HourFormat(this);
+        String formatted = EndingTimeFormatter.formatEndingTime(
+                System.currentTimeMillis(), position, duration, speed, is24Hour,
+                java.util.TimeZone.getDefault());
+        if (formatted.isEmpty()) {
+            mEndingTimeView.setVisibility(View.GONE);
+        } else {
+            setTextIfChanged(mEndingTimeView, getString(R.string.mobile_player_ending_time, formatted));
+            if (mEndingTimeView.getVisibility() != View.VISIBLE) {
+                mEndingTimeView.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     @Override
@@ -7314,16 +7372,25 @@ public class MobilePlaybackActivity extends MobileActivity
                 }).start();
     }
 
-    /** While scrubbing: the pill above the bar - the time under the finger, then its chapter. */
+    /** While scrubbing: the pill above the bar - position, remaining time, and chapter/preview title. */
     private void updateScrubLabel(long positionMs) {
         if (mScrubChapterView == null) {
             return;
         }
 
         int index = chapterIndexAt(positionMs);
-        CharSequence title = index >= 0 ? mChapterVideos.get(index).title : null;
+        CharSequence title = index >= 0 ? mChapterVideos.get(index).title : mSeekPreviewTitle;
         String time = formatTime(positionMs);
-        setTextIfChanged(mScrubChapterView, TextUtils.isEmpty(title) ? time : time + "   " + title);
+        long duration = mPlayer != null ? mPlayer.getDuration() : 0L;
+        String remaining = EndingTimeFormatter.formatRemaining(positionMs, duration);
+        StringBuilder label = new StringBuilder(time);
+        if (!remaining.isEmpty()) {
+            label.append("  (").append(remaining).append(')');
+        }
+        if (!TextUtils.isEmpty(title)) {
+            label.append("   ").append(title);
+        }
+        setTextIfChanged(mScrubChapterView, label.toString());
     }
 
     /**
@@ -9205,6 +9272,7 @@ public class MobilePlaybackActivity extends MobileActivity
     public void setSpeed(float speed) {
         mExoPlayerController.setSpeed(speed);
         updateSpeedChip();
+        updateEndingTime();
     }
 
     @Override

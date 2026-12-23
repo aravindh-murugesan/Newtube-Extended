@@ -67,6 +67,10 @@ public final class MobileMiniPlayerController {
     private final MiniPlayerBridge.CardFold mCardFold = this::foldForPlayer;
 
     public MobileMiniPlayerController(Activity activity) {
+        this(activity, View.NO_ID);
+    }
+
+    public MobileMiniPlayerController(Activity activity, int bottomNavViewId) {
         mActivity = activity;
         mBar = activity.findViewById(R.id.mobile_mini_player);
         mFrame = activity.findViewById(R.id.mobile_mini_player_frame);
@@ -88,7 +92,7 @@ public final class MobileMiniPlayerController {
                 mBar,
                 topOffsetPx,
                 0,
-                View.NO_ID,
+                bottomNavViewId,
                 new MiniPlayerStyleHelper.Callbacks() {
                     @Override
                     public boolean canInteract() {

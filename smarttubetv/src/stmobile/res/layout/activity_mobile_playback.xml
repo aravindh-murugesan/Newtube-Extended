@@ -292,6 +292,19 @@
                         android:textSize="@dimen/mobile_player_time_text"
                         tools:text=" / 4:26:52" />
 
+                    <TextView
+                        android:id="@+id/mobile_player_ending_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
+                        android:shadowColor="#80000000"
+                        android:shadowRadius="3"
+                        android:textColor="#B3FFFFFF"
+                        android:textSize="11sp"
+                        android:visibility="gone"
+                        tools:text=" · 14:32"
+                        tools:visibility="visible" />
+
                     <!-- Live streams only (toggled from onProgressTick): red at the live edge,
                          dimmed while rewound into the DVR window; tap = jump back to the edge. -->
                     <TextView
@@ -436,6 +449,40 @@
                 </LinearLayout>
 
             </FrameLayout>
+
+            <!-- Shown while explicit Audio-only mode is active (video renderer dropped to save battery & data). -->
+            <LinearLayout
+                android:id="@+id/mobile_player_audio_only_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="56dp"
+                android:background="@drawable/bg_mobile_player_chip"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:visibility="gone"
+                tools:visibility="gone">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_player_audio_track"
+                    app:tint="@android:color/white" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/mobile_player_audio_only_badge"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+            </LinearLayout>
 
             <!-- NEWTUBE(seek bar): the seek bar, YouTube-style - outside the controls overlay so that
                  in portrait it stays on the video's bottom edge as a thin progress line while the

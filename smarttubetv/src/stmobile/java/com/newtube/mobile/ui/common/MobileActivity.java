@@ -91,6 +91,7 @@ public abstract class MobileActivity extends MotherActivity {
     public void startActivityForResult(android.content.Intent intent, int requestCode, Bundle options) {
         if (intent != null && isInternalIntent(intent)) {
             sLastInternalLaunchMs = android.os.SystemClock.uptimeMillis();
+            com.newtube.mobile.ui.playback.MiniPlayerBridge.disarmActiveHostAutoPip();
         }
         super.startActivityForResult(intent, requestCode, options);
     }

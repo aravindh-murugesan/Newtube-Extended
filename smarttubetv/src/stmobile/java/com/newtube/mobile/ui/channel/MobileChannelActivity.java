@@ -500,6 +500,15 @@ public class MobileChannelActivity extends MobileActivity
     }
 
     @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode,
+            android.content.res.Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (mMiniPlayer != null) {
+            mMiniPlayer.onHostPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        }
+    }
+
+    @Override
     protected void onPause() {
         // NEWTUBE(motion): a docked card stays up frozen until the player covers it.
         if (mMiniPlayer != null) {

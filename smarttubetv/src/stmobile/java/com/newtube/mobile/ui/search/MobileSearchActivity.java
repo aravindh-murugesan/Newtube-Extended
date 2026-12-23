@@ -621,6 +621,15 @@ public class MobileSearchActivity extends MobileActivity
     }
 
     @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode,
+            android.content.res.Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (mMiniPlayer != null) {
+            mMiniPlayer.onHostPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        }
+    }
+
+    @Override
     protected void onPause() {
         // Free the mini bar's video surface whenever this screen leaves the foreground - the
         // playback activity may be about to re-claim it (expand / new video).

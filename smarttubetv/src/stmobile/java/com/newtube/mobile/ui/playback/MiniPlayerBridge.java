@@ -150,12 +150,13 @@ public final class MiniPlayerBridge {
      * meanwhile (PlaybackPresenter re-uses it) must not be closed with it: the player calls
      * {@link #cancelClosing()} when it is handed a different video.
      */
-    public static final String ACTION_ENTER_PIP_FROM_MINI =
-            "com.newtube.mobile.action.ENTER_PIP_FROM_MINI";
-
     @Nullable
     private static Runnable sClosingAbort;
     private static boolean sClosing;
+
+    static boolean isClosing() {
+        return sClosing;
+    }
 
     public static void setClosing(@Nullable Runnable abort) {
         sClosingAbort = abort;
@@ -171,8 +172,49 @@ public final class MiniPlayerBridge {
         }
     }
 
-    public static boolean isActionPipFromMini(@Nullable Intent intent) {
-        return intent != null && ACTION_ENTER_PIP_FROM_MINI.equals(intent.getAction());
+    private static WeakReference<MobileMiniPlayerController> sHostController = new WeakReference<>(null);
+
+    static void registerHostController(@Nullable MobileMiniPlayerController controller) {
+        sHostController = new WeakReference<>(controller);
+    }
+
+    static void clearHostController(@Nullable MobileMiniPlayerController controller) {
+        if (controller != null && sHostController.get() == controller) {
+            sHostController = new WeakReference<>(null);
+        }
+    }
+
+    /** Synchronously disarms Android 12+ auto-enter PiP on the active mini-player host before internal navigation. */
+    public static void disarmActiveHostAutoPip() {
+        MobileMiniPlayerController controller = sHostController.get();
+        if (controller != null) {
+            controller.disarmAutoPip();
+        }
+    }
+
+    /** Refreshes the active host's PiP RemoteActions / aspect ratio (e.g. after a PiP play/pause broadcast). */
+    static void refreshHostPipParams() {
+        MobileMiniPlayerController controller = sHostController.get();
+        if (controller != null) {
+            controller.updateHostPipParams();
+        }
+    }
+
+    static android.util.Rational getPipAspectRatio() {
+        MobilePlaybackActivity playerActivity = sActivity.get();
+        if (playerActivity != null) {
+            return playerActivity.getVideoAspectRatio();
+        }
+        return new android.util.Rational(16, 9);
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    static java.util.List<android.app.RemoteAction> getPipActions() {
+        MobilePlaybackActivity playerActivity = sActivity.get();
+        if (playerActivity != null && !playerActivity.isDestroyed()) {
+            return playerActivity.buildPipActions();
+        }
+        return java.util.Collections.emptyList();
     }
 
     /** Pure decision helper for handing a docked mini-player off to system PiP on app minimize. */
@@ -197,51 +239,28 @@ public final class MiniPlayerBridge {
                 && autoPipMode;
     }
 
-    /**
-     * When the user leaves the app while a video is actively playing in the in-app mini-player,
-     * promote the live player into system PiP so it remains visible on the phone's home screen.
-     */
-    public static boolean enterSystemPipOnLeave(@Nullable android.app.Activity host) {
-        if (host == null) {
-            return false;
-        }
-        MobilePlaybackActivity playerActivity = sActivity.get();
-        ExoPlayer player = getPlayer();
-        boolean playing = player != null
+    static boolean isPlayingForPip(@Nullable ExoPlayer player) {
+        return player != null
                 && player.getPlayWhenReady()
                 && player.getPlaybackState() != androidx.media3.common.Player.STATE_ENDED
                 && player.getPlaybackState() != androidx.media3.common.Player.STATE_IDLE;
-        boolean viewPending = ViewManager.instance(host).isNewViewPending();
-        boolean recentInternal = com.newtube.mobile.ui.common.MobileActivity.wasInternalLaunchRecent();
-        boolean autoPipMode = playerActivity != null && playerActivity.allowsAutoPipOnLeave();
-        boolean pipSupported = com.liskovsoft.sharedutils.helpers.Helpers.isPictureInPictureSupported(host);
+    }
 
-        boolean shouldEnter = shouldEnterPipFromMiniOnLeave(
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
-                isActive(),
-                sClosing,
-                pipSupported,
-                host.isFinishing() || host.isDestroyed(),
-                viewPending,
-                recentInternal,
-                playing,
-                autoPipMode);
-        if (!shouldEnter || playerActivity == null) {
+    static boolean allowsAutoPipOnLeave() {
+        MobilePlaybackActivity playerActivity = sActivity.get();
+        return playerActivity != null && playerActivity.allowsAutoPipOnLeave();
+    }
+
+    /**
+     * When the user leaves the app while a video is actively playing in the in-app mini-player,
+     * ask the host's own controller to enter system PiP directly (no racy activity relaunch).
+     */
+    public static boolean enterSystemPipOnLeave(@Nullable android.app.Activity host) {
+        MobileMiniPlayerController controller = sHostController.get();
+        if (host == null || controller == null || !controller.ownsActivity(host)) {
             return false;
         }
-
-        Intent intent = new Intent(host, MobilePlaybackActivity.class)
-                .setAction(ACTION_ENTER_PIP_FROM_MINI)
-                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                        | Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        try {
-            host.startActivity(intent);
-            host.overridePendingTransition(0, 0);
-            return true;
-        } catch (RuntimeException e) {
-            return false;
-        }
+        return controller.onHostUserLeaveHint();
     }
 
     /** The player now covers the card: fold it, then run {@code onFolded} (at once if none waits). */

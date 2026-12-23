@@ -236,7 +236,6 @@ public class MobilePlaybackActivity extends MobileActivity
     @Nullable private View mLockOverlay;
     @Nullable private View mUnlockPill;
     private boolean mControlsLocked;
-    private boolean mEnterPipFromMiniPending;
     private final Runnable mHideUnlockPillRunnable = this::hideUnlockPill;
     private static final long UNLOCK_PILL_TIMEOUT_MS = 2600L;
     private ViewGroup mDebugViewGroup;
@@ -612,12 +611,6 @@ public class MobilePlaybackActivity extends MobileActivity
         // this is a new feed selection, not a plain mini-card expansion.
         if (PlayerTransitionBridge.hasPending()) {
             overridePendingTransition(0, 0);
-        }
-        if (MiniPlayerBridge.isActionPipFromMini(intent)) {
-            mEnterPipFromMiniPending = true;
-            mSuppressAutoPip = false;
-            logPip("enter-pip-from-mini intent");
-            return;
         }
         // NEWTUBE(link-while-playing): see mRoutedInWhileLeaving.
         if (routedInWhileLeaving(mIsResumed, mIsInPip, SystemPipBridge.isRestoreIntent(intent))) {
@@ -1607,17 +1600,6 @@ public class MobilePlaybackActivity extends MobileActivity
             mTimeBar.applyThemeColors(this);
         }
         updateSpeedChip();
-
-        if (mEnterPipFromMiniPending) {
-            mEnterPipFromMiniPending = false;
-            MiniPlayerBridge.foldHostCard(null);
-            mSuppressAutoPip = false;
-            enterPipMode();
-            if (mPipEnterPending) {
-                SystemPipBridge.onMenuPipEntered(false);
-            }
-            return;
-        }
 
         if (launch != null) {
             // A normal feed/search/channel tap: cover the video with the exact tapped thumbnail,
@@ -2807,7 +2789,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     /** Video aspect ratio for the PiP window, clamped to the range Android accepts (~0.42..2.39). */
-    private Rational getVideoAspectRatio() {
+    Rational getVideoAspectRatio() {
         int width = 16;
         int height = 9;
 
@@ -2827,7 +2809,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private java.util.List<RemoteAction> buildPipActions() {
+    java.util.List<RemoteAction> buildPipActions() {
         RemoteAction playPause = buildPlayPauseAction();
         String style = MiniPlayerPrefs.getStyle(this);
         if (!MiniPlayerPrefs.shouldShowPipSeekActions(style, getMaxNumPictureInPictureActions())) {
@@ -2942,10 +2924,13 @@ public class MobilePlaybackActivity extends MobileActivity
                 if (ACTION_PIP_TOGGLE.equals(action)) {
                     togglePlayPause();
                     updatePipActions();
+                    MiniPlayerBridge.refreshHostPipParams();
                 } else if (ACTION_PIP_SEEK_BACK.equals(action)) {
                     seekPipBy(-MiniPlayerPrefs.SEEK_STEP_MS);
+                    MiniPlayerBridge.refreshHostPipParams();
                 } else if (ACTION_PIP_SEEK_FORWARD.equals(action)) {
                     seekPipBy(MiniPlayerPrefs.SEEK_STEP_MS);
+                    MiniPlayerBridge.refreshHostPipParams();
                 }
             }
         };

@@ -136,4 +136,50 @@ public class MiniPlayerPrefsTest {
         assertFalse(MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
                 true, true, false, true, false, false, false, true, false));
     }
+
+    @Test
+    public void shouldAutoEnterHostPip_checksAllGuards() {
+        // Happy path: all guards pass
+        assertTrue(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, false, true, true, false, false, false, true, true));
+        // SDK < 31
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                false, true, false, false, false, false, true, true, false, false, false, true, true));
+        // Mini inactive
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, false, false, false, false, false, true, true, false, false, false, true, true));
+        // Closing
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, true, false, false, false, true, true, false, false, false, true, true));
+        // Already in PiP
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, true, false, false, true, true, false, false, false, true, true));
+        // PiP enter pending
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, true, false, true, true, false, false, false, true, true));
+        // Host stopped
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, true, true, true, false, false, false, true, true));
+        // Bar hidden
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, false, false, true, false, false, false, true, true));
+        // PiP unsupported
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, false, true, false, false, false, false, true, true));
+        // Host finishing
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, false, true, true, true, false, false, true, true));
+        // New view pending
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, false, true, true, false, true, false, true, true));
+        // Recent internal launch
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, false, true, true, false, false, true, true, true));
+        // Paused / ended
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, false, true, true, false, false, false, false, true));
+        // Audio-only background mode
+        assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
+                true, true, false, false, false, false, true, true, false, false, false, true, false));
+    }
 }

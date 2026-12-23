@@ -1632,8 +1632,16 @@ public class MobileBrowseActivity extends MobileActivity
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
 
-        if (hasFocus) {
+        if (hasFocus && (mMiniPlayer == null || !mMiniPlayer.isInPip())) {
             SystemPipBridge.restoreFromLauncher(this);
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (mMiniPlayer != null) {
+            mMiniPlayer.onHostPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         }
     }
 

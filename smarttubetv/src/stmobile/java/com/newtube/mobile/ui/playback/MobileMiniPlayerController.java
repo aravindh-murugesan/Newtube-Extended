@@ -1,24 +1,43 @@
 package com.newtube.mobile.ui.playback;
 
 import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.view.Gravity;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 
+import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
+
+import com.google.android.material.card.MaterialCardView;
+import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.common.FrameGate;
+import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.Motion;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Renders an active {@link MiniPlayerBridge} session inside a screen's floating mini card.
@@ -54,6 +73,7 @@ public final class MobileMiniPlayerController {
         public void onEvents(Player player, Player.Events events) {
             if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
                 setKeepScreenOn(isActivelyPlaying(player));
+                updateHostPipParams();
             }
         }
     };
@@ -65,6 +85,19 @@ public final class MobileMiniPlayerController {
     /** NEWTUBE(motion): pre-drawn for a minimize; the buttons fade in once the host is in front. */
     private boolean mButtonsFadePending;
     private final MiniPlayerBridge.CardFold mCardFold = this::foldForPlayer;
+
+    // Direct host PiP state (no racy relaunch of MobilePlaybackActivity when leaving to Home).
+    private boolean mInPip;
+    private boolean mPipEnterPending;
+    private boolean mHostStopped;
+    private boolean mPipLayoutApplied;
+    @Nullable private ViewGroup.LayoutParams mSavedBarLp;
+    @Nullable private ViewGroup.LayoutParams mSavedVideoBoxLp;
+    @Nullable private ViewGroup.LayoutParams mSavedFrameLp;
+    private float mSavedBarRadius;
+    private float mSavedBarElevation;
+    @Nullable private Drawable mSavedParentBg;
+    private final List<View> mHiddenForPip = new ArrayList<>();
 
     public MobileMiniPlayerController(Activity activity) {
         this(activity, View.NO_ID);
@@ -78,9 +111,10 @@ public final class MobileMiniPlayerController {
         mProgress = activity.findViewById(R.id.mobile_mini_progress);
 
         View.OnClickListener expand = v -> {
-            if (mClosing || !MiniPlayerBridge.isActive()) {
-                return; // a closed card leaving
+            if (mClosing || mInPip || !MiniPlayerBridge.isActive()) {
+                return; // a closed card leaving or currently in system PiP
             }
+            disarmAutoPip();
             publishBounds();
             MiniPlayerBridge.expand(mActivity);
         };
@@ -96,7 +130,7 @@ public final class MobileMiniPlayerController {
                 new MiniPlayerStyleHelper.Callbacks() {
                     @Override
                     public boolean canInteract() {
-                        return !mClosing && !mEntryAnimating && MiniPlayerBridge.isActive();
+                        return !mClosing && !mInPip && !mEntryAnimating && MiniPlayerBridge.isActive();
                     }
 
                     @Override
@@ -147,6 +181,7 @@ public final class MobileMiniPlayerController {
         if (mClosing) {
             return;
         }
+        disarmAutoPip();
         mClosing = true;
         if (MiniPlayerBridge.isActive()) {
             mVolumeBeforeClose = MiniPlayerBridge.getVolume();
@@ -199,8 +234,14 @@ public final class MobileMiniPlayerController {
      * NEWTUBE(motion): the host is pausing. Give the texture back (the player may be taking it) but
      * keep a docked card up, frozen on its last frame, until the player covers it - see
      * MiniPlayerBridge.setPendingCardFold. Hiding it here was a blink before every expand.
+     *
+     * <p>When entering or already in host PiP, keep the live SurfaceTexture attached so the
+     * floating PiP window on the home screen renders seamlessly without freezing or jumping.</p>
      */
     public void onHostPause() {
+        if (isInPipOrPending()) {
+            return;
+        }
         finishClose();
         detachTexture();
         if (mBar.getVisibility() == View.VISIBLE && MiniPlayerBridge.isActive()) {
@@ -210,18 +251,31 @@ public final class MobileMiniPlayerController {
         }
     }
 
-    /** The host is covered: a card still waiting to be folded can go now. */
+    /** The host is covered: a card still waiting to be folded can go now (unless floating in PiP). */
     public void onHostStop() {
+        mHostStopped = true;
+        if (isInPipOrPending()) {
+            return;
+        }
         hide();
     }
 
     /** Show the live mini session. Optionally animate it down from the watch-page video box. */
     public void sync(boolean animateFromPlayer) {
+        mHostStopped = false;
         finishClose(); // a card closing when this runs is closed, not brought back
         MiniPlayerBridge.clearPendingCardFold(mCardFold);
         ExoPlayer player = MiniPlayerBridge.getPlayer();
         if (player == null) {
             hide();
+            return;
+        }
+        MiniPlayerBridge.registerHostController(this);
+        if (isInPipOrPending()) {
+            attachTexture();
+            enterPipVideoOnlyLayout();
+            updatePlayPause(player);
+            updateHostPipParams();
             return;
         }
         mStyleHelper.stopGestures();
@@ -258,7 +312,8 @@ public final class MobileMiniPlayerController {
 
         mBar.post(() -> {
             publishBounds();
-            if (animateFromPlayer && mBar.getVisibility() == View.VISIBLE) {
+            updateHostPipParams();
+            if (animateFromPlayer && mBar.getVisibility() == View.VISIBLE && !isInPipOrPending()) {
                 animateFromWatchPage();
             }
         });
@@ -320,8 +375,11 @@ public final class MobileMiniPlayerController {
      */
     public void hide() {
         finishClose();
+        disarmAutoPip();
+        MiniPlayerBridge.clearHostController(this);
         MiniPlayerBridge.clearPendingCardFold(mCardFold);
         detachTexture();
+        exitPipVideoOnlyLayout();
         fold();
     }
 
@@ -480,13 +538,15 @@ public final class MobileMiniPlayerController {
     }
 
     private void publishBounds() {
-        if (mBar.getVisibility() != View.VISIBLE || mBar.getWidth() <= 0 || mBar.getHeight() <= 0) {
+        if (isInPipOrPending() || mBar.getVisibility() != View.VISIBLE
+                || mBar.getWidth() <= 0 || mBar.getHeight() <= 0) {
             return;
         }
         int[] location = new int[2];
         mBar.getLocationOnScreen(location);
         MiniPlayerBridge.setMiniBounds(new Rect(location[0], location[1],
                 location[0] + mBar.getWidth(), location[1] + mBar.getHeight()));
+        updateHostPipParams();
     }
 
     private void onTick() {
@@ -498,13 +558,16 @@ public final class MobileMiniPlayerController {
             hide();
             return;
         }
-        long duration = player.getDuration();
-        if (duration > 0) {
-            mProgress.setProgress((int) (player.getCurrentPosition() * 1000 / duration));
+        if (!isInPipOrPending()) {
+            long duration = player.getDuration();
+            if (duration > 0) {
+                mProgress.setProgress((int) (player.getCurrentPosition() * 1000 / duration));
+            }
+            mStyleHelper.updateMetadata(MiniPlayerBridge.getVideo());
         }
         updatePlayPause(player);
-        mStyleHelper.updateMetadata(MiniPlayerBridge.getVideo());
         MiniPlayerBridge.fitToVideo(mFrame); // an autoplayed next video may have another shape
+        updateHostPipParams();
         Utils.postDelayed(mTick, TICK_MS);
     }
 
@@ -517,6 +580,303 @@ public final class MobileMiniPlayerController {
         // while it plays (the stopped player Activity no longer does), and lets go when it pauses.
         watchScreenOn(player);
         setKeepScreenOn(isActivelyPlaying(player));
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Direct Host Picture-in-Picture (no racy relaunch of MobilePlaybackActivity)
+    // ---------------------------------------------------------------------------------
+
+    boolean ownsActivity(@Nullable Activity activity) {
+        return activity != null && mActivity == activity;
+    }
+
+    public boolean isInPip() {
+        return mInPip || mPipEnterPending || isInPipModeNow();
+    }
+
+    private boolean isInPipOrPending() {
+        return mInPip || mPipEnterPending || isInPipModeNow();
+    }
+
+    private boolean isInPipModeNow() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && mActivity.isInPictureInPictureMode();
+    }
+
+    /** Pure decision helper for arming Android 12+ standing auto-enter PiP on the host activity. */
+    static boolean shouldAutoEnterHostPip(
+            boolean sdkAtLeastS,
+            boolean miniActive,
+            boolean closing,
+            boolean inPip,
+            boolean pipEnterPending,
+            boolean hostStopped,
+            boolean barVisible,
+            boolean pipSupported,
+            boolean hostFinishing,
+            boolean viewPending,
+            boolean recentInternalLaunch,
+            boolean playing,
+            boolean autoPipMode) {
+        return sdkAtLeastS
+                && miniActive
+                && !closing
+                && !inPip
+                && !pipEnterPending
+                && !hostStopped
+                && barVisible
+                && pipSupported
+                && !hostFinishing
+                && !viewPending
+                && !recentInternalLaunch
+                && playing
+                && autoPipMode;
+    }
+
+    /** Disarm Android 12+ auto-enter synchronously before opening another screen in-app. */
+    void disarmAutoPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || mActivity.isFinishing() || mActivity.isDestroyed()
+                || isInPipOrPending()) {
+            return;
+        }
+        try {
+            mActivity.setPictureInPictureParams(buildHostPipParams(false));
+        } catch (RuntimeException ignored) {
+            // Device may refuse params during teardown or if PiP is disabled by policy.
+        }
+    }
+
+    /** Push fresh aspect ratio, exact mini-card sourceRectHint, actions, title, and auto-enter flag. */
+    void updateHostPipParams() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || mActivity.isFinishing() || mActivity.isDestroyed()
+                || !Helpers.isPictureInPictureSupported(mActivity)) {
+            return;
+        }
+        ExoPlayer player = MiniPlayerBridge.getPlayer();
+        boolean autoEnter = shouldAutoEnterHostPip(
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                MiniPlayerBridge.isActive(),
+                mClosing || MiniPlayerBridge.isClosing(),
+                mInPip,
+                mPipEnterPending,
+                mHostStopped,
+                mBar.getVisibility() == View.VISIBLE,
+                true,
+                mActivity.isFinishing() || mActivity.isDestroyed(),
+                ViewManager.instance(mActivity).isNewViewPending(),
+                MobileActivity.wasInternalLaunchRecent(),
+                MiniPlayerBridge.isPlayingForPip(player),
+                MiniPlayerBridge.allowsAutoPipOnLeave());
+        try {
+            mActivity.setPictureInPictureParams(buildHostPipParams(autoEnter));
+        } catch (RuntimeException ignored) {
+            // Safe to ignore if the activity cannot update PiP params in this state.
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private PictureInPictureParams buildHostPipParams(boolean autoEnter) {
+        PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder();
+        builder.setAspectRatio(MiniPlayerBridge.getPipAspectRatio());
+
+        if (!isInPipOrPending() && mBar.getVisibility() == View.VISIBLE) {
+            Rect sourceRect = new Rect();
+            mFrame.getGlobalVisibleRect(sourceRect);
+            if (!sourceRect.isEmpty()) {
+                builder.setSourceRectHint(sourceRect);
+            }
+        }
+
+        java.util.List<android.app.RemoteAction> actions = MiniPlayerBridge.getPipActions();
+        if (!actions.isEmpty()) {
+            builder.setActions(actions);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Video video = MiniPlayerBridge.getVideo();
+            if (video != null) {
+                if (video.getTitle() != null && !video.getTitle().isEmpty()) {
+                    builder.setTitle(video.getTitle());
+                }
+                if (video.getAuthor() != null && !video.getAuthor().isEmpty()) {
+                    builder.setSubtitle(video.getAuthor());
+                }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(autoEnter);
+        }
+        return builder.build();
+    }
+
+    /**
+     * Android 8-11 / 3-button Home fallback: enter system PiP directly on this host activity
+     * with zero activity relaunch and video-only layout applied before the shrink frame.
+     */
+    public boolean onHostUserLeaveHint() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || isInPipOrPending()
+                || mBar.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        ExoPlayer player = MiniPlayerBridge.getPlayer();
+        boolean shouldEnter = MiniPlayerBridge.shouldEnterPipFromMiniOnLeave(
+                true,
+                MiniPlayerBridge.isActive(),
+                mClosing || MiniPlayerBridge.isClosing(),
+                Helpers.isPictureInPictureSupported(mActivity),
+                mActivity.isFinishing() || mActivity.isDestroyed(),
+                ViewManager.instance(mActivity).isNewViewPending(),
+                MobileActivity.wasInternalLaunchRecent(),
+                MiniPlayerBridge.isPlayingForPip(player),
+                MiniPlayerBridge.allowsAutoPipOnLeave());
+        if (!shouldEnter) {
+            return false;
+        }
+
+        enterPipVideoOnlyLayout();
+        boolean entered = false;
+        try {
+            entered = mActivity.enterPictureInPictureMode(buildHostPipParams(false));
+        } catch (RuntimeException ignored) {
+            entered = false;
+        }
+        if (entered) {
+            mPipEnterPending = true;
+            return true;
+        }
+        exitPipVideoOnlyLayout();
+        return false;
+    }
+
+    /** Call from the host activity's {@code onPictureInPictureModeChanged}. */
+    public void onHostPictureInPictureModeChanged(boolean isInPictureInPictureMode,
+            @Nullable Configuration newConfig) {
+        mInPip = isInPictureInPictureMode;
+        mPipEnterPending = false;
+        if (isInPictureInPictureMode) {
+            enterPipVideoOnlyLayout();
+            updateHostPipParams();
+        } else {
+            exitPipVideoOnlyLayout();
+            if (mHostStopped) {
+                hide();
+                MiniPlayerBridge.close();
+            } else {
+                sync(false);
+            }
+        }
+    }
+
+    private void enterPipVideoOnlyLayout() {
+        if (mPipLayoutApplied) {
+            attachTexture();
+            return;
+        }
+        ViewParent rawParent = mBar.getParent();
+        if (!(rawParent instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup parent = (ViewGroup) rawParent;
+        mHiddenForPip.clear();
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (child != mBar && child.getVisibility() == View.VISIBLE) {
+                mHiddenForPip.add(child);
+                child.setVisibility(View.GONE);
+            }
+        }
+        mSavedParentBg = parent.getBackground();
+        parent.setBackgroundColor(Color.BLACK);
+
+        mSavedBarLp = mBar.getLayoutParams();
+        if (mBar instanceof MaterialCardView) {
+            MaterialCardView card = (MaterialCardView) mBar;
+            mSavedBarRadius = card.getRadius();
+            mSavedBarElevation = card.getCardElevation();
+            card.setRadius(0f);
+            card.setCardElevation(0f);
+        }
+        ViewGroup.LayoutParams pipBarLp;
+        if (parent instanceof ConstraintLayout) {
+            ConstraintLayout.LayoutParams clp = new ConstraintLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            clp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
+            clp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
+            clp.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
+            clp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+            pipBarLp = clp;
+        } else if (parent instanceof FrameLayout) {
+            pipBarLp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
+        } else {
+            pipBarLp = new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+        mBar.animate().cancel();
+        mBar.setAlpha(1f);
+        mBar.setScaleX(1f);
+        mBar.setScaleY(1f);
+        mBar.setTranslationX(0f);
+        mBar.setTranslationY(0f);
+        mBar.setLayoutParams(pipBarLp);
+        mBar.setVisibility(View.VISIBLE);
+
+        View videoBox = mStyleHelper.getVideoBox();
+        mSavedVideoBoxLp = videoBox.getLayoutParams();
+        videoBox.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+
+        mSavedFrameLp = mFrame.getLayoutParams();
+        mFrame.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+
+        mStyleHelper.setPipVideoOnly(true);
+        MiniPlayerBridge.fitToVideo(mFrame);
+        attachTexture();
+        if (mTexture != null) {
+            mTexture.setVisibility(View.VISIBLE);
+        }
+        mPipLayoutApplied = true;
+    }
+
+    private void exitPipVideoOnlyLayout() {
+        if (!mPipLayoutApplied) {
+            return;
+        }
+        ViewParent rawParent = mBar.getParent();
+        if (rawParent instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) rawParent;
+            parent.setBackground(mSavedParentBg);
+        }
+        mSavedParentBg = null;
+
+        for (View child : mHiddenForPip) {
+            child.setVisibility(View.VISIBLE);
+        }
+        mHiddenForPip.clear();
+
+        if (mSavedBarLp != null) {
+            mBar.setLayoutParams(mSavedBarLp);
+            mSavedBarLp = null;
+        }
+        if (mBar instanceof MaterialCardView) {
+            MaterialCardView card = (MaterialCardView) mBar;
+            card.setRadius(mSavedBarRadius);
+            card.setCardElevation(mSavedBarElevation);
+        }
+        if (mSavedVideoBoxLp != null) {
+            mStyleHelper.getVideoBox().setLayoutParams(mSavedVideoBoxLp);
+            mSavedVideoBoxLp = null;
+        }
+        if (mSavedFrameLp != null) {
+            mFrame.setLayoutParams(mSavedFrameLp);
+            mSavedFrameLp = null;
+        }
+        mStyleHelper.setPipVideoOnly(false);
+        mPipLayoutApplied = false;
     }
 
     private static boolean isActivelyPlaying(Player player) {

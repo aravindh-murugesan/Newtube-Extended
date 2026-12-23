@@ -442,6 +442,29 @@ public final class MiniPlayerStyleHelper {
         }
     }
 
+    public View getVideoBox() {
+        return mVideoBox;
+    }
+
+    /** Hide all mini-player card chrome/controls for video-only system PiP, or restore them on exit. */
+    public void setPipVideoOnly(boolean pipVideoOnly) {
+        if (pipVideoOnly) {
+            stopGestures();
+            hideCloseConfirm(false);
+            for (View view : controlViews()) {
+                view.animate().cancel();
+                view.setVisibility(View.GONE);
+            }
+            if (mCloseConfirm != null) {
+                mCloseConfirm.animate().cancel();
+                mCloseConfirm.setVisibility(View.GONE);
+            }
+            mVideoBox.setVisibility(View.VISIBLE);
+        } else {
+            applyStyle();
+        }
+    }
+
     private View[] controlViews() {
         return new View[] {
                 mOverlayControls, mClose, mBarPanel, mProgress

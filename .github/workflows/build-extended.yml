@@ -31,6 +31,27 @@ jobs:
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;21.0.6113669" > /dev/null
 
+      - name: Cache Robolectric SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-jars-v1-27-28-33-34
+
+      - name: Pre-fetch Robolectric SDK jars from mirror
+        run: |
+          set -euo pipefail
+          BASE="https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented"
+          for v in 8.1.0-robolectric-4611349-i7 9-robolectric-4913185-2-i7 13-robolectric-9030017-i7 14-robolectric-10818077-i7; do
+            dir="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$v"
+            mkdir -p "$dir"
+            for ext in jar jar.sha512 pom pom.sha512; do
+              f="android-all-instrumented-$v.$ext"
+              if [ ! -s "$dir/$f" ]; then
+                curl -fsSL --retry 5 --retry-all-errors "$BASE/$v/$f" -o "$dir/$f"
+              fi
+            done
+          done
+
       - name: Run unit tests and build debug APKs
         run: ./gradlew :smarttubetv:testStmobileDebugUnitTest :smarttubetv:assembleStmobileDebug --no-daemon
 

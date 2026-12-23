@@ -48,7 +48,7 @@ abstract class CopyRenamedApks extends DefaultTask {
         builtArtifacts.elements.each { artifact ->
             def abi = artifact.filters.find { it.filterType.toString() == 'ABI' }?.identifier ?: 'universal'
             def version = artifact.versionName ?: 'unknown'
-            def outputFile = new File(outputDirectory, "NewTube_${version}_${nameTag.get()}${abi}.apk")
+            def outputFile = new File(outputDirectory, "NewtubeExtended_${version}_${nameTag.get()}${abi}.apk")
             Files.copy(new File(artifact.outputFile).toPath(), outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
@@ -492,5 +492,20 @@ tasks.configureEach {
             || name.endsWith('UnitTestJavaWithJavac') || name.endsWith('AndroidTestKotlin')
             || name.endsWith('UnitTestKotlin'))) {
         dependsOn(generateSabrProofProto)
+    }
+    // Strip the 6.5 MB offline TTFF test fixture from regular debug APKs while keeping it
+    // available for benchmark, androidTest, and explicit -PincludeTtffFixture builds.
+    if (name.startsWith('merge') && name.endsWith('DebugAssets') && !name.contains('AndroidTest')) {
+        def keepFixture = project.hasProperty('includeTtffFixture') ||
+                gradle.startParameter.taskNames.any {
+                    def t = it.toLowerCase()
+                    t.contains('benchmark') || t.contains('androidtest')
+                }
+        inputs.property('includeTtffFixture', keepFixture)
+        if (!keepFixture) {
+            doLast {
+                project.delete(new File(outputDir.get().asFile, 'ttff-fixture.mp4'))
+            }
+        }
     }
 }

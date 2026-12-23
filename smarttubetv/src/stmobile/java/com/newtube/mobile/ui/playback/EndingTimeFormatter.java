@@ -15,6 +15,22 @@ import java.util.TimeZone;
 public final class EndingTimeFormatter {
     private static final long MIN_REMAINING_TO_SHOW_MS = 10_000L;
 
+    private static final class CachedFormatter {
+        boolean is24Hour;
+        String localeTag;
+        String tzId;
+        SimpleDateFormat sdf;
+        final Date scratchDate = new Date();
+    }
+
+    private static final ThreadLocal<CachedFormatter> FORMATTER_CACHE =
+            new ThreadLocal<CachedFormatter>() {
+                @Override
+                protected CachedFormatter initialValue() {
+                    return new CachedFormatter();
+                }
+            };
+
     private EndingTimeFormatter() {
     }
 
@@ -44,12 +60,25 @@ public final class EndingTimeFormatter {
         if (remainingWall < MIN_REMAINING_TO_SHOW_MS) {
             return "";
         }
-        String pattern = is24Hour ? "HH:mm" : "h:mm a";
-        SimpleDateFormat sdf = new SimpleDateFormat(pattern, Locale.getDefault());
-        if (timeZone != null) {
-            sdf.setTimeZone(timeZone);
+        Locale locale = Locale.getDefault();
+        String localeTag = locale.toLanguageTag();
+        TimeZone effectiveTz = timeZone != null ? timeZone : TimeZone.getDefault();
+        String tzId = effectiveTz.getID();
+
+        CachedFormatter cached = FORMATTER_CACHE.get();
+        if (cached.sdf == null
+                || cached.is24Hour != is24Hour
+                || !localeTag.equals(cached.localeTag)
+                || !tzId.equals(cached.tzId)) {
+            String pattern = is24Hour ? "HH:mm" : "h:mm a";
+            cached.sdf = new SimpleDateFormat(pattern, locale);
+            cached.sdf.setTimeZone(effectiveTz);
+            cached.is24Hour = is24Hour;
+            cached.localeTag = localeTag;
+            cached.tzId = tzId;
         }
-        return sdf.format(new Date(nowMs + remainingWall));
+        cached.scratchDate.setTime(nowMs + remainingWall);
+        return cached.sdf.format(cached.scratchDate);
     }
 
     /** Formats remaining content duration as "-8:12" or "-1:04:20", or "" when unavailable. */

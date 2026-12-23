@@ -195,6 +195,9 @@ public class MobilePlaybackActivity extends MobileActivity
     private TextView mPositionView;
     private TextView mDurationView;
     @Nullable private TextView mEndingTimeView;
+    private boolean mIs24HourCached;
+    private long mLastEndingTargetMinute = -1L;
+    private boolean mLastEnding24Hour;
     @Nullable private View mAudioOnlyBadge;
     private boolean mUserAudioOnly;
     @Nullable private String mSeekPreviewTitle;
@@ -1530,6 +1533,10 @@ public class MobilePlaybackActivity extends MobileActivity
         PlayerTransitionBridge.LaunchSnapshot launch = PlayerTransitionBridge.take();
 
         mIsResumed = true;
+        mIs24HourCached = com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData.instance(this)
+                .is24HourLocaleEnabled()
+                || android.text.format.DateFormat.is24HourFormat(this);
+        mLastEndingTargetMinute = -1L;
         if (mControlsVisible && !isPlayerSheetShown()) {
             // NEWTUBE(sheet-landscape): back from a picker screen (Repeat, Zoom...) that held the
             // controls up. It only paused this screen, so onStart's countdown does not run.
@@ -7137,6 +7144,7 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         Video video = getVideo();
         if (mPlayer == null || mIsEnded || (video != null && video.isLive)) {
+            mLastEndingTargetMinute = -1L;
             mEndingTimeView.setVisibility(View.GONE);
             return;
         }
@@ -7146,15 +7154,28 @@ public class MobilePlaybackActivity extends MobileActivity
         if (speed <= 0f) {
             speed = 1f;
         }
-        boolean is24Hour = com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData.instance(this)
-                .is24HourLocaleEnabled()
-                || android.text.format.DateFormat.is24HourFormat(this);
+        long remainingWall = EndingTimeFormatter.remainingWallMs(position, duration, speed);
+        if (remainingWall < 10_000L) {
+            mLastEndingTargetMinute = -1L;
+            mEndingTimeView.setVisibility(View.GONE);
+            return;
+        }
+        long nowMs = System.currentTimeMillis();
+        long targetMinute = (nowMs + remainingWall) / 60_000L;
+        if (targetMinute == mLastEndingTargetMinute
+                && mIs24HourCached == mLastEnding24Hour
+                && mEndingTimeView.getVisibility() == View.VISIBLE) {
+            return;
+        }
         String formatted = EndingTimeFormatter.formatEndingTime(
-                System.currentTimeMillis(), position, duration, speed, is24Hour,
+                nowMs, position, duration, speed, mIs24HourCached,
                 java.util.TimeZone.getDefault());
         if (formatted.isEmpty()) {
+            mLastEndingTargetMinute = -1L;
             mEndingTimeView.setVisibility(View.GONE);
         } else {
+            mLastEndingTargetMinute = targetMinute;
+            mLastEnding24Hour = mIs24HourCached;
             setTextIfChanged(mEndingTimeView, getString(R.string.mobile_player_ending_time, formatted));
             if (mEndingTimeView.getVisibility() != View.VISIBLE) {
                 mEndingTimeView.setVisibility(View.VISIBLE);
@@ -9272,6 +9293,7 @@ public class MobilePlaybackActivity extends MobileActivity
     public void setSpeed(float speed) {
         mExoPlayerController.setSpeed(speed);
         updateSpeedChip();
+        mLastEndingTargetMinute = -1L;
         updateEndingTime();
     }
 

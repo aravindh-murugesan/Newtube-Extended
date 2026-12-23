@@ -158,6 +158,7 @@ public class MobileBrowseActivity extends MobileActivity
     private com.newtube.mobile.ui.playback.MiniPlayerListInset mMiniListInset;
     private int mSystemBottomInsetPx;
     private String mAppliedNavBarStyle;
+    private String mAppliedNavBarThemeKey;
     // "You" tab panel (account header + grouped section rows + Settings row; replaces the drawer).
     private View mYouPanel;
     private LinearLayout mYouRows;
@@ -562,6 +563,17 @@ public class MobileBrowseActivity extends MobileActivity
             return;
         }
         String style = com.newtube.mobile.ui.common.NavBarStylePrefs.getStyle(this);
+        String themeKey = style + "|"
+                + com.newtube.mobile.ui.common.ThemeMode.getPalette() + "|"
+                + com.newtube.mobile.ui.common.ThemeMode.isExpressive() + "|"
+                + com.newtube.mobile.ui.common.ThemeMode.getCustomAccent() + "|"
+                + com.newtube.mobile.ui.common.ThemeMode.isPureBlack() + "|"
+                + com.newtube.mobile.ui.common.ThemeMode.currentNight(this);
+        if (themeKey.equals(mAppliedNavBarThemeKey)) {
+            applyNavBarInsets();
+            return;
+        }
+        mAppliedNavBarThemeKey = themeKey;
         boolean styleChanged = !style.equals(mAppliedNavBarStyle);
         mAppliedNavBarStyle = style;
         boolean island = com.newtube.mobile.ui.common.NavBarStylePrefs.isIslandStyle(style);

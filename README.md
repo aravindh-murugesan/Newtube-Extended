@@ -41,7 +41,7 @@ customizable mini-player & PiP styles, swipe-down close confirmation, and refine
 Everything below is added on top of upstream NewTube (all optional, with Classic defaults kept intact):
 
 - **Expressive Material You 3 Theming** *(Settings → General → Color theme)*
-  - **13 themes:** `Classic`, `Material You (wallpaper)` (Android 12+), 10 curated tonal light/dark palettes (`Ocean`, `Forest`, `Sunset`, `Lavender`, `Rose`, `Amber`, `Teal`, `Crimson`, `Nord`, `Monochrome`), and **`Custom color`** with 12 preset swatches and a live validated `#RRGGBB` / `#RGB` hex picker.
+  - **13 themes:** `Classic`, `Material You (wallpaper)` (Android 12+), 10 curated tonal light/dark palettes (`Ocean`, `Forest`, `Sunset`, `Lavender`, `Rose`, `Amber`, `Teal`, `Crimson`, `Nord`, `Monochrome`), and **`Custom color`** with 12 preset swatches, a **live tonal preview card**, and a validated `#RRGGBB` / `#RGB` hex picker.
   - **Expressive accents toggle** promotes your theme accent across primary buttons (*Subscribe*, *Play all*), secondary *Shuffle* button, watch action pills, progress bars, floating island active pill & outline, and the Browse wordmark.
   - Works seamlessly with **Pure black** AMOLED mode (`#000000` background / `#121212` surfaces while keeping theme accents).
 - **Floating Island Navigation Bar** *(Settings → General → Navigation bar)*
@@ -54,9 +54,15 @@ Everything below is added on top of upstream NewTube (all optional, with Classic
   - **Long-press & drag** to snap to any corner (or top/bottom for the bar) and **2-finger pinch-to-resize** floating cards.
   - **Stay in PiP on minimize:** pressing Home while a video plays in the in-app mini-player promotes it into system PiP so it stays visible on your home screen.
   - **Swipe down to close:** pulling down on the mini-player reveals an explicit **Close / Keep** option bar to prevent accidental dismissals.
-- **Refined Player Controls & Touch Lock**
-  - Added **`−10s` / `+10s`** transport controls flanking a frosted glass Play/Pause button, a live **Speed** quick chip (`1x`, `1.25x`, etc.), and expressive M3 accent tinting on the seek bar.
+  - Unified onto a single shared `MobileMiniPlayerController` across Home, Search, Channel, and Playlists.
+- **Refined Player Controls, Touch Lock & Audio-Only Mode**
+  - Added **`−10s` / `+10s`** transport controls flanking a frosted glass Play/Pause button, a live **Speed** quick chip (`1x`, `1.25x`, etc.), **tap-to-seek** along the seek bar, and expressive M3 accent tinting on the seek bar.
+  - **Wall-clock "Ends at" time** in the bottom bar (scaled by playback speed, respecting 12h/24h preference) plus **remaining time** inside the scrub pill.
+  - **Audio-only mode** quick toggle in the player gear menu drops the video renderer to save battery & data, with a tap-to-resume badge.
   - **Lock controls** button turns on a full touch-lock overlay (*Screen locked · Tap to unlock*) that blocks accidental taps, double-taps, hold-2x, swipes, and scrubbing.
+- **Side-by-Side Fork Identity & CI**
+  - Uses its own app name (**Newtube Extended**) and package ID (`io.github.aravindhmurugesan.newtubeextended`) so it installs alongside upstream NewTube.
+  - In-app updater and About links point to this fork, with automated GitHub Actions builds (`.github/workflows/build-extended.yml`).
 
 ## Features
 

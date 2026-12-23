@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NEWTUBE-EXTENDED: override common's update_urls so the in-app updater checks this fork
+         instead of prompting users to overwrite Newtube Extended with upstream NewTube. -->
+    <string-array name="update_urls">
+        <item>https://github.com/aravindh-murugesan/Newtube-Extended/releases/latest/download/newtube.json</item>
+    </string-array>
+</resources>

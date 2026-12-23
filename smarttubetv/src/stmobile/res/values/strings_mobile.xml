@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NewTube branding: override SmartTube's app_name for the mobile flavor only -->
-    <string name="app_name" translatable="false">NewTube</string>
+    <!-- Newtube Extended branding: override SmartTube's app_name for the mobile flavor only -->
+    <string name="app_name" translatable="false">Newtube Extended</string>
     <string name="mobile_player_back">Back</string>
     <string name="mobile_player_minimize">Minimize</string>
     <string name="mobile_player_play">Play</string>
@@ -53,6 +53,10 @@
     <string name="mobile_menu_shuffle">Shuffle</string>
     <string name="mobile_menu_zoom">Zoom</string>
     <string name="mobile_menu_background">Play in background</string>
+    <string name="mobile_menu_audio_only">Audio-only mode</string>
+    <string name="mobile_menu_audio_only_on">On · video off to save battery &amp; data</string>
+    <string name="mobile_player_audio_only_badge">Audio only · Tap to resume video</string>
+    <string name="mobile_player_ending_time" translatable="false">\u0020· %1$s</string>
     <string name="mobile_menu_stats">Stats for nerds</string>
     <string name="mobile_menu_playlist_add">Save to playlist</string>
     <string name="mobile_menu_queue">Playback queue</string>
@@ -472,12 +476,14 @@
 
     <!-- NEWTUBE(about-growth): the last two rows of Settings > About. Tap-only: no prompt, badge
          or counter. Never "ad-free" wording. -->
-    <string name="mobile_about_star">Star NewTube on GitHub</string>
+    <string name="mobile_about_star">Star Newtube Extended on GitHub</string>
     <string name="mobile_about_star_desc">Free and open source. A star helps others find it</string>
-    <string name="mobile_about_share">Share NewTube</string>
+    <string name="mobile_about_share">Share Newtube Extended</string>
     <string name="mobile_about_share_desc">Send the link to someone who\'d like it</string>
-    <string name="mobile_about_share_text">NewTube — a YouTube client for phones, built on SmartTube: %1$s</string>
-    <string name="mobile_about_repo_url" translatable="false">https://github.com/aleixrodriala/newtube</string>
+    <string name="mobile_about_share_text">Newtube Extended — an enhanced fork of NewTube built on SmartTube: %1$s</string>
+    <string name="mobile_about_repo_url" translatable="false">https://github.com/aravindh-murugesan/Newtube-Extended</string>
+    <string name="about_source_code_url" translatable="false">https://github.com/aravindh-murugesan/Newtube-Extended</string>
+    <string name="about_license_url" translatable="false">https://github.com/aravindh-murugesan/Newtube-Extended/blob/main/LICENSE</string>
     <string name="mobile_about_site_url" translatable="false">https://newtube.org/</string>
     <!-- Experimental SABR playback (was strings_sabr.xml) -->
     <string name="sabr_vod_option">Prefer SABR even when links work (experimental; next VOD)</string>

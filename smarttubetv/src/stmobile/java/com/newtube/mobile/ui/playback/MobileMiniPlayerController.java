@@ -89,6 +89,9 @@ public final class MobileMiniPlayerController {
     // Direct host PiP state (no racy relaunch of MobilePlaybackActivity when leaving to Home).
     private boolean mInPip;
     private boolean mPipEnterPending;
+    private boolean mPipDismissPending;
+    private boolean mAutoPipArmed;
+    private boolean mHostPaused;
     private boolean mHostStopped;
     private boolean mPipLayoutApplied;
     @Nullable private ViewGroup.LayoutParams mSavedBarLp;
@@ -239,7 +242,8 @@ public final class MobileMiniPlayerController {
      * floating PiP window on the home screen renders seamlessly without freezing or jumping.</p>
      */
     public void onHostPause() {
-        if (isInPipOrPending()) {
+        mHostPaused = true;
+        if (shouldKeepTextureOnHostPause(isInPipOrPending(), mAutoPipArmed)) {
             return;
         }
         finishClose();
@@ -253,7 +257,14 @@ public final class MobileMiniPlayerController {
 
     /** The host is covered: a card still waiting to be folded can go now (unless floating in PiP). */
     public void onHostStop() {
+        mHostPaused = true;
         mHostStopped = true;
+        if (mPipDismissPending) {
+            mPipDismissPending = false;
+            hide();
+            MiniPlayerBridge.close();
+            return;
+        }
         if (isInPipOrPending()) {
             return;
         }
@@ -262,7 +273,9 @@ public final class MobileMiniPlayerController {
 
     /** Show the live mini session. Optionally animate it down from the watch-page video box. */
     public void sync(boolean animateFromPlayer) {
+        mHostPaused = false;
         mHostStopped = false;
+        mPipDismissPending = false; // resumed after PiP exit -> expand, not dismiss
         finishClose(); // a card closing when this runs is closed, not brought back
         MiniPlayerBridge.clearPendingCardFold(mCardFold);
         ExoPlayer player = MiniPlayerBridge.getPlayer();
@@ -374,6 +387,9 @@ public final class MobileMiniPlayerController {
      * Activity can then reclaim the same session texture during Back/expand without a black beat.
      */
     public void hide() {
+        mPipDismissPending = false;
+        mPipEnterPending = false;
+        mAutoPipArmed = false;
         finishClose();
         disarmAutoPip();
         MiniPlayerBridge.clearHostController(this);
@@ -602,6 +618,16 @@ public final class MobileMiniPlayerController {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && mActivity.isInPictureInPictureMode();
     }
 
+    /** True when pausing should keep the live SurfaceTexture attached so auto-PiP snaps cleanly. */
+    static boolean shouldKeepTextureOnHostPause(boolean inPipOrPending, boolean autoPipArmed) {
+        return inPipOrPending || autoPipArmed;
+    }
+
+    /** True when PiP exit arrived after onStop (older shell dismiss path). */
+    static boolean shouldDismissOnPipExit(boolean hostStopped) {
+        return hostStopped;
+    }
+
     /** Pure decision helper for arming Android 12+ standing auto-enter PiP on the host activity. */
     static boolean shouldAutoEnterHostPip(
             boolean sdkAtLeastS,
@@ -634,6 +660,7 @@ public final class MobileMiniPlayerController {
 
     /** Disarm Android 12+ auto-enter synchronously before opening another screen in-app. */
     void disarmAutoPip() {
+        mAutoPipArmed = false;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                 || mActivity.isFinishing() || mActivity.isDestroyed()
                 || isInPipOrPending()) {
@@ -651,6 +678,7 @@ public final class MobileMiniPlayerController {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
                 || mActivity.isFinishing() || mActivity.isDestroyed()
                 || !Helpers.isPictureInPictureSupported(mActivity)) {
+            mAutoPipArmed = false;
             return;
         }
         ExoPlayer player = MiniPlayerBridge.getPlayer();
@@ -660,7 +688,7 @@ public final class MobileMiniPlayerController {
                 mClosing || MiniPlayerBridge.isClosing(),
                 mInPip,
                 mPipEnterPending,
-                mHostStopped,
+                mHostStopped || mHostPaused,
                 mBar.getVisibility() == View.VISIBLE,
                 true,
                 mActivity.isFinishing() || mActivity.isDestroyed(),
@@ -668,6 +696,7 @@ public final class MobileMiniPlayerController {
                 MobileActivity.wasInternalLaunchRecent(),
                 MiniPlayerBridge.isPlayingForPip(player),
                 MiniPlayerBridge.allowsAutoPipOnLeave());
+        mAutoPipArmed = autoEnter;
         try {
             mActivity.setPictureInPictureParams(buildHostPipParams(autoEnter));
         } catch (RuntimeException ignored) {
@@ -745,6 +774,7 @@ public final class MobileMiniPlayerController {
         }
         if (entered) {
             mPipEnterPending = true;
+            mAutoPipArmed = false;
             return true;
         }
         exitPipVideoOnlyLayout();
@@ -757,15 +787,21 @@ public final class MobileMiniPlayerController {
         mInPip = isInPictureInPictureMode;
         mPipEnterPending = false;
         if (isInPictureInPictureMode) {
+            mPipDismissPending = false;
+            mAutoPipArmed = false;
             enterPipVideoOnlyLayout();
             updateHostPipParams();
         } else {
             exitPipVideoOnlyLayout();
-            if (mHostStopped) {
+            if (shouldDismissOnPipExit(mHostStopped)) {
+                mPipDismissPending = false;
                 hide();
                 MiniPlayerBridge.close();
             } else {
-                sync(false);
+                // Modern PiP shell delivers mode-changed(false) BEFORE onStop() on dismiss,
+                // and before onResume()/sync() on expand. Wait to see which follows so swiping
+                // the PiP window away always stops audio cleanly.
+                mPipDismissPending = true;
             }
         }
     }

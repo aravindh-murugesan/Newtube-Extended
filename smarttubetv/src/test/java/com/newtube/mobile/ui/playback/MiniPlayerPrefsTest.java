@@ -182,4 +182,15 @@ public class MiniPlayerPrefsTest {
         assertFalse(MobileMiniPlayerController.shouldAutoEnterHostPip(
                 true, true, false, false, false, false, true, true, false, false, false, true, false));
     }
+
+    @Test
+    public void hostPipPauseAndDismissHelpers_workAsExpected() {
+        assertTrue(MobileMiniPlayerController.shouldKeepTextureOnHostPause(true, false));
+        assertTrue(MobileMiniPlayerController.shouldKeepTextureOnHostPause(false, true));
+        assertTrue(MobileMiniPlayerController.shouldKeepTextureOnHostPause(true, true));
+        assertFalse(MobileMiniPlayerController.shouldKeepTextureOnHostPause(false, false));
+
+        assertTrue(MobileMiniPlayerController.shouldDismissOnPipExit(true));
+        assertFalse(MobileMiniPlayerController.shouldDismissOnPipExit(false));
+    }
 }

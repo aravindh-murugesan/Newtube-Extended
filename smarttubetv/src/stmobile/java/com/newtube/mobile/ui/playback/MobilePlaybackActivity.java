@@ -5826,6 +5826,7 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mVideoArea == null || mFullscreenSwipe == 0) {
             return;
         }
+        float density = getResources().getDisplayMetrics().density;
         float pulled = Math.min(Math.max(0f, px), mVideoArea.getHeight() * FULLSCREEN_PULL_MAX);
         if (mFullscreenSwipe == SWIPE_ENTER_FULLSCREEN) {
             // The page passes under the video box: the watch column draws that box last.
@@ -5833,15 +5834,20 @@ public class MobilePlaybackActivity extends MobileActivity
             if (page != null) {
                 page.setTranslationY(-pulled);
             }
+            if (mWatchContent != null) {
+                float dimProgress = Math.min(1f, pulled / (FULLSCREEN_PULL_SCALE_DP * density));
+                mWatchContent.setAlpha(1f - 0.35f * dimProgress);
+            }
             return;
         }
-        float shrink = Math.min(1f, pulled / (FULLSCREEN_PULL_SCALE_DP * getResources().getDisplayMetrics().density));
+        float shrink = Math.min(1f, pulled / (FULLSCREEN_PULL_SCALE_DP * density));
         float scale = 1f - (1f - FULLSCREEN_PULL_SCALE) * shrink;
         mVideoArea.setPivotX(mVideoArea.getWidth() / 2f);
         mVideoArea.setPivotY(0f);
         mVideoArea.setScaleX(scale);
         mVideoArea.setScaleY(scale);
         mVideoArea.setTranslationY(pulled);
+        applyMorphCorners(shrink * 0.85f, scale, density);
     }
 
     /** {@code velocity}: px/s toward the swipe's goal (negative = flicked back). */
@@ -5879,7 +5885,7 @@ public class MobilePlaybackActivity extends MobileActivity
         }, FULLSCREEN_ROTATION_WAIT_MS);
     }
 
-    /** Back to rest, at the decelerating pace a released minimize drag returns with. */
+    /** Back to rest with Material 3 emphasized easing so a cancelled pull feels fluid and tactile. */
     private void settleFullscreenPull() {
         if (mVideoArea == null) {
             mFullscreenSwipe = 0;
@@ -5890,8 +5896,8 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         float from = fullscreenMagnet().position();
         ValueAnimator settle = ValueAnimator.ofFloat(from, 0f);
-        settle.setDuration(180);
-        settle.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        settle.setDuration(240);
+        settle.setInterpolator(Motion.EMPHASIZED);
         settle.addUpdateListener(a -> applyFullscreenPull((float) a.getAnimatedValue()));
         settle.addListener(new AnimatorListenerAdapter() {
             private boolean mCancelled;
@@ -5928,10 +5934,14 @@ public class MobilePlaybackActivity extends MobileActivity
             if (page != null) {
                 page.setTranslationY(0f);
             }
+            if (mWatchContent != null) {
+                mWatchContent.setAlpha(1f);
+            }
             if (mVideoArea != null) {
                 mVideoArea.setScaleX(1f);
                 mVideoArea.setScaleY(1f);
                 mVideoArea.setTranslationY(0f);
+                restoreVideoAreaOutline();
             }
         }
         mFullscreenSwipe = 0;
@@ -6153,12 +6163,16 @@ public class MobilePlaybackActivity extends MobileActivity
         float settled = Math.min(1f, f);
         applyMorphCorners(settled, Math.min(sx, sy), density);
 
-        // Remove labels/cards early so they do not ghost over Browse, then fade the solid watch
-        // background more slowly. This reads as a black sheet becoming transparent while the live
-        // video remains fully opaque above it.
-        float contentAlpha = Math.max(0f, 1f - f * 5f);
+        // Remove labels/cards smoothly with a subtle parallax glide so opening feels like the
+        // player blooms out of the thumbnail while metadata glides into place, and swiping down
+        // clears the text cleanly before revealing the feed underneath.
+        float contentT = Math.min(1f, Math.max(0f, f / 0.42f));
+        float smoothT = contentT * contentT * (3f - 2f * contentT);
+        float contentAlpha = 1f - smoothT;
+        float contentSlidePx = 28f * density * smoothT;
         if (mWatchContent != null) {
             mWatchContent.setAlpha(contentAlpha);
+            mWatchContent.setTranslationY(contentSlidePx);
         }
         float backdrop = morphBackdropAlpha(settled, mMorphOverOwnBackdrop); // NEWTUBE(no-host-minimize)
         if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
@@ -6395,7 +6409,7 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         durationMs = Math.max(SETTLE_MIN_MS, Math.min(SETTLE_MAX_MS, durationMs));
         if (to <= mMorphFraction) {
-            animateMorph(to, durationMs, new android.view.animation.DecelerateInterpolator(), endAction);
+            animateMorph(to, durationMs, Motion.EMPHASIZED_DECELERATE, endAction);
             return;
         }
         float travel = Math.max(1f, mDragTravelPx);

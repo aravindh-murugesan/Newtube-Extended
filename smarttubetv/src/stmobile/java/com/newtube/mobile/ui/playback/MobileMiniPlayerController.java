@@ -89,16 +89,38 @@ public final class MobileMiniPlayerController {
     // Direct host PiP state (no racy relaunch of MobilePlaybackActivity when leaving to Home).
     private boolean mInPip;
     private boolean mPipEnterPending;
-    private boolean mPipDismissPending;
     private boolean mAutoPipArmed;
     private boolean mHostPaused;
     private boolean mHostStopped;
     private boolean mPipLayoutApplied;
+    /**
+     * PiP entry chrome: everything but the card's own video is hidden and the card loses its
+     * corners/elevation, but the card keeps its exact on-screen rectangle. The system's enter
+     * animation crops to the sourceRectHint (that rectangle), so the video morphs straight from the
+     * card into the PiP window. Growing the card to fill the window BEFORE entry (the previous
+     * behavior) made the shrink start from a full-window video: the user saw the app turn into a
+     * big video window first and only then scale down into PiP.
+     */
+    private boolean mPipChromeApplied;
+    /**
+     * Left PiP while not stopped: an expand (onResume follows, see {@link #sync}) or a dismiss
+     * (onStop follows, see {@link #onHostStop}). Mirrors MobilePlaybackActivity#mPipDismissPending.
+     */
+    private boolean mPipExitPending;
+    /**
+     * The player took the session back while this host lived in its own task (Android re-parents a
+     * pinned activity into a new task when its task holds other activities). That task is removed
+     * once it is covered, so the app never keeps a second Home/Search instance in another task.
+     */
+    private boolean mRemoveTaskOnStop;
+    /** The session was handed back to the player; leaving PiP / stopping must not close it. */
+    private boolean mHandedBack;
     @Nullable private ViewGroup.LayoutParams mSavedBarLp;
     @Nullable private ViewGroup.LayoutParams mSavedVideoBoxLp;
     @Nullable private ViewGroup.LayoutParams mSavedFrameLp;
     private float mSavedBarRadius;
     private float mSavedBarElevation;
+    private boolean mSavedBarShape;
     @Nullable private Drawable mSavedParentBg;
     private final List<View> mHiddenForPip = new ArrayList<>();
 
@@ -119,6 +141,11 @@ public final class MobileMiniPlayerController {
             }
             disarmAutoPip();
             publishBounds();
+            if (MiniPlayerBridge.isPlayerInOtherTask(mActivity)) {
+                // This host came back from its own PiP task: the player lives in the old one.
+                // Reorder that task (MiniPlayerBridge.expand) and retire this copy once covered.
+                mRemoveTaskOnStop = true;
+            }
             MiniPlayerBridge.expand(mActivity);
         };
         mBar.setOnClickListener(expand);
@@ -259,23 +286,64 @@ public final class MobileMiniPlayerController {
     public void onHostStop() {
         mHostPaused = true;
         mHostStopped = true;
-        if (mPipDismissPending) {
-            mPipDismissPending = false;
-            hide();
-            MiniPlayerBridge.close();
-            return;
+        if (mPipEnterPending && !mInPip && !isInPipModeNow()) {
+            // An accepted entry that never became PiP (the system dropped it): plain backgrounding.
+            mPipEnterPending = false;
+            exitPipVideoOnlyLayout();
         }
         if (isInPipOrPending()) {
             return;
         }
+        boolean dismissed = mPipExitPending && !mHandedBack;
+        mPipExitPending = false;
         hide();
+        if (dismissed) {
+            // The user closed the PiP window (X / drag to dismiss): stop the video for real
+            // instead of leaving its audio playing with nothing on screen.
+            MiniPlayerBridge.closeFromHostPipDismiss();
+        }
+        if (mRemoveTaskOnStop || mHandedBack) {
+            mRemoveTaskOnStop = false;
+            removeOwnTaskIfSeparate();
+        }
+    }
+
+    /** Remove this host's task only when the player is NOT in it (see {@link #mRemoveTaskOnStop}). */
+    private void removeOwnTaskIfSeparate() {
+        if (mActivity.isFinishing() || mActivity.isDestroyed()
+                || !MiniPlayerBridge.isPlayerInOtherTask(mActivity)) {
+            return;
+        }
+        try {
+            mActivity.finishAndRemoveTask();
+        } catch (RuntimeException ignored) {
+            // Already going away.
+        }
+    }
+
+    /**
+     * The player is resuming and re-claiming the session texture while this host still shows it
+     * (in PiP, or with a PiP entry pending): a launcher or notification tap brought the player's
+     * task to the front. Give the texture back first (a SurfaceTexture feeds one TextureView at
+     * a time) and take this host's PiP window away, without closing the session.
+     */
+    void onPlayerReclaim() {
+        if (!isInPipOrPending()) {
+            return;
+        }
+        mHandedBack = true;
+        detachTexture();
+        if (MiniPlayerBridge.isPlayerInOtherTask(mActivity)) {
+            removeOwnTaskIfSeparate();
+        }
     }
 
     /** Show the live mini session. Optionally animate it down from the watch-page video box. */
     public void sync(boolean animateFromPlayer) {
         mHostPaused = false;
         mHostStopped = false;
-        mPipDismissPending = false; // resumed after PiP exit -> expand, not dismiss
+        mPipExitPending = false; // resumed after leaving PiP: that was an expand, not a dismiss
+        mHandedBack = false;
         finishClose(); // a card closing when this runs is closed, not brought back
         MiniPlayerBridge.clearPendingCardFold(mCardFold);
         ExoPlayer player = MiniPlayerBridge.getPlayer();
@@ -387,7 +455,7 @@ public final class MobileMiniPlayerController {
      * Activity can then reclaim the same session texture during Back/expand without a black beat.
      */
     public void hide() {
-        mPipDismissPending = false;
+        mPipExitPending = false;
         mPipEnterPending = false;
         mAutoPipArmed = false;
         finishClose();
@@ -430,6 +498,7 @@ public final class MobileMiniPlayerController {
     }
 
     private void fold() {
+        disarmAutoPip(); // no card on screen: nothing may auto-enter PiP from here
         mStyleHelper.stopGestures();
         mBar.animate().cancel();
         mEntryAnimating = false;
@@ -707,13 +776,19 @@ public final class MobileMiniPlayerController {
     @RequiresApi(Build.VERSION_CODES.O)
     private PictureInPictureParams buildHostPipParams(boolean autoEnter) {
         PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder();
-        builder.setAspectRatio(MiniPlayerBridge.getPipAspectRatio());
+        android.util.Rational aspect = MiniPlayerBridge.getPipAspectRatio();
+        builder.setAspectRatio(aspect);
 
-        if (!isInPipOrPending() && mBar.getVisibility() == View.VISIBLE) {
-            Rect sourceRect = new Rect();
-            mFrame.getGlobalVisibleRect(sourceRect);
-            if (!sourceRect.isEmpty()) {
-                builder.setSourceRectHint(sourceRect);
+        if (!isInPipOrPending() && !mPipLayoutApplied && mBar.getVisibility() == View.VISIBLE) {
+            Rect frame = new Rect();
+            if (mFrame.getGlobalVisibleRect(frame) && !frame.isEmpty()) {
+                // The hint must have the PiP window's aspect ratio, or the system drops the crop
+                // and scales the whole window instead (the "normal window shrinking" look).
+                int[] hint = fitAspect(frame.left, frame.top, frame.right, frame.bottom,
+                        aspect.floatValue());
+                if (hint != null) {
+                    builder.setSourceRectHint(new Rect(hint[0], hint[1], hint[2], hint[3]));
+                }
             }
         }
 
@@ -741,8 +816,33 @@ public final class MobileMiniPlayerController {
     }
 
     /**
+     * The largest rectangle of {@code aspect} (width / height) centered in the given bounds, as
+     * {left, top, right, bottom}; null for empty bounds or a bad ratio. Pure, for tests.
+     */
+    @Nullable
+    static int[] fitAspect(int left, int top, int right, int bottom, float aspect) {
+        int width = right - left;
+        int height = bottom - top;
+        if (width <= 0 || height <= 0 || !(aspect > 0f) || Float.isInfinite(aspect)) {
+            return null;
+        }
+        int fitWidth = width;
+        int fitHeight = Math.round(width / aspect);
+        if (fitHeight > height) {
+            fitHeight = height;
+            fitWidth = Math.round(height * aspect);
+        }
+        if (fitWidth <= 0 || fitHeight <= 0) {
+            return null;
+        }
+        int l = left + (width - fitWidth) / 2;
+        int t = top + (height - fitHeight) / 2;
+        return new int[] {l, t, l + fitWidth, t + fitHeight};
+    }
+
+    /**
      * Android 8-11 / 3-button Home fallback: enter system PiP directly on this host activity
-     * with zero activity relaunch and video-only layout applied before the shrink frame.
+     * with zero activity relaunch; only the card's video stays visible, in place, for the shrink.
      */
     public boolean onHostUserLeaveHint() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
@@ -765,10 +865,13 @@ public final class MobileMiniPlayerController {
             return false;
         }
 
-        enterPipVideoOnlyLayout();
+        // Hint first, from the card exactly as it is on screen; then strip everything but the
+        // card's video. The card itself does NOT move or grow: the shrink starts from it.
+        PictureInPictureParams params = buildHostPipParams(false);
+        applyPipEntryChrome();
         boolean entered = false;
         try {
-            entered = mActivity.enterPictureInPictureMode(buildHostPipParams(false));
+            entered = mActivity.enterPictureInPictureMode(params);
         } catch (RuntimeException ignored) {
             entered = false;
         }
@@ -787,28 +890,45 @@ public final class MobileMiniPlayerController {
         mInPip = isInPictureInPictureMode;
         mPipEnterPending = false;
         if (isInPictureInPictureMode) {
-            mPipDismissPending = false;
+            mPipExitPending = false;
             mAutoPipArmed = false;
+            if (mHandedBack) {
+                return; // the player owns the video again; this window is going away
+            }
             enterPipVideoOnlyLayout();
             updateHostPipParams();
         } else {
             exitPipVideoOnlyLayout();
-            if (shouldDismissOnPipExit(mHostStopped)) {
-                mPipDismissPending = false;
+            if (mHandedBack) {
                 hide();
-                MiniPlayerBridge.close();
+                return;
+            }
+            if (shouldDismissOnPipExit(mHostStopped)) {
+                // Older PiP shells stop a dismissed window BEFORE this callback.
+                hide();
+                MiniPlayerBridge.closeFromHostPipDismiss();
             } else {
-                // Modern PiP shell delivers mode-changed(false) BEFORE onStop() on dismiss,
-                // and before onResume()/sync() on expand. Wait to see which follows so swiping
-                // the PiP window away always stops audio cleanly.
-                mPipDismissPending = true;
+                sync(false);
+                // An expand resumes this host next (sync clears this); a dismiss stops it.
+                mPipExitPending = !isHostResumed();
             }
         }
     }
 
-    private void enterPipVideoOnlyLayout() {
-        if (mPipLayoutApplied) {
-            attachTexture();
+    private boolean isHostResumed() {
+        return mActivity instanceof androidx.lifecycle.LifecycleOwner
+                && ((androidx.lifecycle.LifecycleOwner) mActivity).getLifecycle().getCurrentState()
+                        .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+    }
+
+    /**
+     * Entry step: only the card's live video stays visible, IN PLACE (no geometry change), so the
+     * system's crop to the sourceRectHint shows exactly the video while it shrinks into PiP. Also
+     * correct when the system ignores the hint: it then scales a black window holding just the
+     * video card, never the app's feed or a full-window video.
+     */
+    private void applyPipEntryChrome() {
+        if (mPipChromeApplied) {
             return;
         }
         ViewParent rawParent = mBar.getParent();
@@ -827,14 +947,38 @@ public final class MobileMiniPlayerController {
         mSavedParentBg = parent.getBackground();
         parent.setBackgroundColor(Color.BLACK);
 
-        mSavedBarLp = mBar.getLayoutParams();
         if (mBar instanceof MaterialCardView) {
             MaterialCardView card = (MaterialCardView) mBar;
             mSavedBarRadius = card.getRadius();
             mSavedBarElevation = card.getCardElevation();
+            mSavedBarShape = true;
             card.setRadius(0f);
             card.setCardElevation(0f);
         }
+        mBar.animate().cancel();
+        mBar.setAlpha(1f);
+        mBar.setVisibility(View.VISIBLE);
+        mStyleHelper.setPipVideoOnly(true);
+        attachTexture();
+        if (mTexture != null) {
+            mTexture.setVisibility(View.VISIBLE);
+        }
+        mPipChromeApplied = true;
+    }
+
+    /** In PiP: the window is now the small PiP window, so the card's video fills all of it. */
+    private void enterPipVideoOnlyLayout() {
+        if (mPipLayoutApplied) {
+            attachTexture();
+            return;
+        }
+        applyPipEntryChrome();
+        if (!mPipChromeApplied) {
+            return;
+        }
+        mSavedBarLp = mBar.getLayoutParams();
+        ViewParent rawParent = mBar.getParent();
+        ViewGroup parent = (ViewGroup) rawParent;
         ViewGroup.LayoutParams pipBarLp;
         if (parent instanceof ConstraintLayout) {
             ConstraintLayout.LayoutParams clp = new ConstraintLayout.LayoutParams(
@@ -879,9 +1023,23 @@ public final class MobileMiniPlayerController {
     }
 
     private void exitPipVideoOnlyLayout() {
-        if (!mPipLayoutApplied) {
+        if (!mPipLayoutApplied && !mPipChromeApplied) {
             return;
         }
+        if (mSavedBarLp != null) {
+            mBar.setLayoutParams(mSavedBarLp);
+            mSavedBarLp = null;
+        }
+        if (mSavedVideoBoxLp != null) {
+            mStyleHelper.getVideoBox().setLayoutParams(mSavedVideoBoxLp);
+            mSavedVideoBoxLp = null;
+        }
+        if (mSavedFrameLp != null) {
+            mFrame.setLayoutParams(mSavedFrameLp);
+            mSavedFrameLp = null;
+        }
+        mPipLayoutApplied = false;
+
         ViewParent rawParent = mBar.getParent();
         if (rawParent instanceof ViewGroup) {
             ViewGroup parent = (ViewGroup) rawParent;
@@ -894,25 +1052,14 @@ public final class MobileMiniPlayerController {
         }
         mHiddenForPip.clear();
 
-        if (mSavedBarLp != null) {
-            mBar.setLayoutParams(mSavedBarLp);
-            mSavedBarLp = null;
-        }
-        if (mBar instanceof MaterialCardView) {
+        if (mSavedBarShape && mBar instanceof MaterialCardView) {
             MaterialCardView card = (MaterialCardView) mBar;
             card.setRadius(mSavedBarRadius);
             card.setCardElevation(mSavedBarElevation);
         }
-        if (mSavedVideoBoxLp != null) {
-            mStyleHelper.getVideoBox().setLayoutParams(mSavedVideoBoxLp);
-            mSavedVideoBoxLp = null;
-        }
-        if (mSavedFrameLp != null) {
-            mFrame.setLayoutParams(mSavedFrameLp);
-            mSavedFrameLp = null;
-        }
+        mSavedBarShape = false;
         mStyleHelper.setPipVideoOnly(false);
-        mPipLayoutApplied = false;
+        mPipChromeApplied = false;
     }
 
     private static boolean isActivelyPlaying(Player player) {

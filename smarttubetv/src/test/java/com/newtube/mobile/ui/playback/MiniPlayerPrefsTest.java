@@ -193,4 +193,23 @@ public class MiniPlayerPrefsTest {
         assertTrue(MobileMiniPlayerController.shouldDismissOnPipExit(true));
         assertFalse(MobileMiniPlayerController.shouldDismissOnPipExit(false));
     }
+
+    @Test
+    public void fitAspect_centersLargestRectOfPipRatioInsideCard() {
+        // A 16:9 video in a slightly taller card: full width, centered vertically.
+        org.junit.Assert.assertArrayEquals(new int[] {100, 212, 420, 392},
+                MobileMiniPlayerController.fitAspect(100, 200, 420, 404, 16f / 9f));
+        // A vertical video in a 16:9 card: full height, centered horizontally.
+        org.junit.Assert.assertArrayEquals(new int[] {109, 0, 210, 180},
+                MobileMiniPlayerController.fitAspect(0, 0, 320, 180, 9f / 16f));
+    }
+
+    @Test
+    public void fitAspect_rejectsEmptyBoundsAndBadRatios() {
+        org.junit.Assert.assertNull(MobileMiniPlayerController.fitAspect(0, 0, 0, 100, 1.5f));
+        org.junit.Assert.assertNull(MobileMiniPlayerController.fitAspect(0, 0, 100, 100, 0f));
+        org.junit.Assert.assertNull(MobileMiniPlayerController.fitAspect(0, 0, 100, 100, Float.NaN));
+        org.junit.Assert.assertNull(MobileMiniPlayerController.fitAspect(0, 0, 100, 100,
+                Float.POSITIVE_INFINITY));
+    }
 }

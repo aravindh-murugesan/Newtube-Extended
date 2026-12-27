@@ -192,6 +192,40 @@ public final class MiniPlayerBridge {
         }
     }
 
+    /**
+     * True when the live player sits in a different task than {@code host}. Android re-parents an
+     * activity that enters PiP into a task of its own whenever its task holds other activities,
+     * so after a host's PiP stint the host and the docked player no longer share a task.
+     */
+    static boolean isPlayerInOtherTask(@Nullable android.app.Activity host) {
+        MobilePlaybackActivity player = sActivity.get();
+        return host != null && player != null && !player.isFinishing() && !player.isDestroyed()
+                && player.getTaskId() != host.getTaskId();
+    }
+
+    /**
+     * The player is resuming while a host may still show the session texture in PiP (launcher or
+     * notification tap): the host releases it before the player re-attaches it.
+     */
+    static void releaseHostForPlayer() {
+        MobileMiniPlayerController controller = sHostController.get();
+        if (controller != null) {
+            controller.onPlayerReclaim();
+        }
+    }
+
+    /**
+     * The user dismissed a host's PiP window: stop playback and retire the hidden player without
+     * bringing any screen of ours back to the front.
+     */
+    static void closeFromHostPipDismiss() {
+        MobilePlaybackActivity activity = sActivity.get();
+        deactivate();
+        if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
+            activity.closeFromHostPipDismiss();
+        }
+    }
+
     /** Refreshes the active host's PiP RemoteActions / aspect ratio (e.g. after a PiP play/pause broadcast). */
     static void refreshHostPipParams() {
         MobileMiniPlayerController controller = sHostController.get();
@@ -442,7 +476,11 @@ public final class MiniPlayerBridge {
         // #184: before Android 11 the application-context launch (NEW_TASK) can stack a
         // second player above Browse and restart playback. Reorder within the live player's
         // own task, as for system PiP, but only when expanding an existing docked session.
-        if (Build.VERSION.SDK_INT < 30 && isActive()) {
+        // Also when the caller left PiP in a task of its own (isPlayerInOtherTask): only a launch
+        // from the player's own context reorders the task that really holds the player.
+        boolean otherTask = context instanceof android.app.Activity
+                && isPlayerInOtherTask((android.app.Activity) context);
+        if ((Build.VERSION.SDK_INT < 30 || otherTask) && isActive()) {
             MobilePlaybackActivity player = sActivity.get();
             if (player != null) {
                 player.startActivity(new Intent(player, MobilePlaybackActivity.class)

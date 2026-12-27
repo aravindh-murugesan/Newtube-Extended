@@ -1586,6 +1586,10 @@ public class MobilePlaybackActivity extends MobileActivity
         boolean fromMini = MiniPlayerBridge.isActive();
         Rect miniBounds = fromMini ? MiniPlayerBridge.takeMiniBounds() : null;
         if (fromMini) {
+            // A host may still be showing the texture in its own PiP window (launcher or
+            // notification tap while it floats): it lets go first (leaving its last frame as the
+            // hand-off still), then we take the texture back.
+            MiniPlayerBridge.releaseHostForPlayer();
             Bitmap handoff = MiniPlayerBridge.takeHandoffStill();
             if (handoff != null) {
                 showHandoffStill(handoff);
@@ -6617,6 +6621,23 @@ public class MobilePlaybackActivity extends MobileActivity
         // branch would send the whole app to the background when the player was deep-linked (no
         // parent view), yanking Browse away mid-scroll.
         finishReally();
+    }
+
+    /**
+     * A mini-player host's PiP window was dismissed: like {@link #finishFromPipDismiss}, close for
+     * real and never relaunch a parent screen (finishReally would bring the app back to the front
+     * when this player is alone in its task, which is the case after the host's PiP took it out).
+     */
+    void closeFromHostPipDismiss() {
+        if (mPresenter != null) {
+            mPresenter.onFinish();
+        }
+        if (isTaskRoot()) {
+            getViewManager().removeTop(this);
+            finishAndRemoveTask();
+        } else {
+            finishReally();
+        }
     }
 
     /** Live player accessor for the mini bar (package-private, see MiniPlayerBridge). */
